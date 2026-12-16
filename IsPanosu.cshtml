@@ -1,0 +1,79 @@
+﻿@page
+@model IsPlatformu.Pages.IsPanosuModel
+@{
+    ViewData["Title"] = "İş Panosu";
+}
+
+<div class="text-center mb-5 mt-4">
+    <h2 class="fw-bold text-primary display-6">Güncel İş Fırsatları</h2>
+    <p class="text-muted fs-5">Yeteneklerinize en uygun projeyi bulun ve hemen başvurarak çalışmaya başlayın.</p>
+</div>
+
+@if (!Model.Ilanlar.Any())
+{
+    <div class="alert alert-light border shadow-sm rounded-4 text-center p-5 mt-4">
+        <h4 class="fw-bold text-secondary mb-3">Şu an için aktif bir iş ilanı bulunmuyor.</h4>
+        <p class="text-muted mb-0">Tüm işler kapılmış olabilir! Lütfen daha sonra tekrar kontrol edin.</p>
+    </div>
+}
+else
+{
+    <div class="row row-cols-1 row-cols-md-2 row-cols-lg-3 g-4 mb-5">
+        @foreach (var ilan in Model.Ilanlar)
+        {
+            <div class="col">
+                <div class="card h-100 shadow-sm border-0 rounded-4">
+                    <div class="card-body p-4 d-flex flex-column">
+                        
+                        <h5 class="card-title fw-bold text-dark text-truncate mb-1">@ilan.Baslik</h5>
+                        
+                        <!-- İŞVEREN BİLGİSİ, PROFİL LİNKİ VE PUANI -->
+                        <small class="text-muted mb-3 d-block d-flex align-items-center">
+                            <span class="me-1">İşveren:</span>
+                            <a asp-page="/Isverenler/Details" asp-route-id="@ilan.Isveren?.Id" class="text-decoration-none fw-bold text-info me-2">
+                                @ilan.Isveren?.Ad @ilan.Isveren?.Soyad
+                            </a>
+                            
+                            @if (ilan.IsverenId > 0 && Model.IsverenPuanlari.ContainsKey(ilan.IsverenId))
+                            {
+                                <span class="badge bg-warning text-dark shadow-sm">
+                                    ★ @Model.IsverenPuanlari[ilan.IsverenId].ToString("0.0")
+                                </span>
+                            }
+                            else
+                            {
+                                <span class="badge bg-light text-secondary border shadow-sm" style="font-size: 0.70rem;">Yeni</span>
+                            }
+                        </small>
+
+                        <div class="d-flex gap-2 mb-3 flex-wrap">
+                            <span class="badge bg-success p-2 fs-6 shadow-sm">Bütçe: @ilan.Butce ₺</span>
+                            <span class="badge bg-info text-dark p-2 fs-6 shadow-sm">Süre: @ilan.Sure Gün</span>
+                        </div>
+
+                        <p class="card-text text-secondary mb-4" style="display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden;">
+                            @ilan.Aciklama
+                        </p>
+
+                        <div class="mt-auto mb-4">
+                            <small class="fw-bold text-dark d-block mb-1">İstenen Beceriler:</small>
+                            <span class="text-muted small">@ilan.GerekliBeceriler</span>
+                        </div>
+
+                        <div>
+                            @if (User.Identity?.IsAuthenticated == true && User.IsInRole("Isveren"))
+                            {
+                                <a asp-page="/Ilanlar/Details" asp-route-id="@ilan.Id" class="btn btn-outline-secondary w-100 fw-bold rounded-pill shadow-sm">İlanı İncele</a>
+                            }
+                            else
+                            {
+                                <a asp-page="/Ilanlar/Details" asp-route-id="@ilan.Id" class="btn btn-success w-100 fw-bold rounded-pill shadow-sm">Hemen Başvur</a>
+                            }
+                        </div>
+                        
+                    </div>
+                </div>
+            </div>
+        }
+    </div>
+}

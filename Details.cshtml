@@ -1,0 +1,75 @@
+@page "{id:int?}"
+@model IsPlatformu.Pages_Isverenler.DetailsModel
+@{
+    ViewData["Title"] = "İşveren Profili";
+}
+
+<div class="container mt-5">
+    <div class="card shadow-sm border-0 rounded-4 mb-5">
+        <div class="card-body p-5">
+            <div class="d-flex align-items-center mb-4">
+                <div class="bg-info bg-opacity-10 text-info rounded-circle d-flex justify-content-center align-items-center" style="width: 80px; height: 80px;">
+                    <span class="fs-2 fw-bold">@Model.Isveren.Ad.Substring(0,1)@Model.Isveren.Soyad.Substring(0,1)</span>
+                </div>
+                <div class="ms-4">
+                    <h2 class="fw-bold mb-1">@Model.Isveren.Ad @Model.Isveren.Soyad</h2>
+                    <p class="text-muted mb-2">Platform İşvereni</p>
+                    
+                    @if (Model.VerilenIsler != null && Model.VerilenIsler.Any())
+                    {
+                        <div class="d-flex align-items-center">
+                            <span class="text-warning fs-4 me-2">★</span>
+                            <span class="fw-bold fs-5 me-1">@Model.OrtalamaPuan.ToString("0.0")</span>
+                            <span class="text-muted small mt-1">(@Model.VerilenIsler.Count Değerlendirme)</span>
+                        </div>
+                    }
+                    else
+                    {
+                        <span class="badge bg-light text-secondary border">Henüz Değerlendirme Almadı</span>
+                    }
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <h4 class="fw-bold mb-4">Freelancerların Yorumları <span class="badge bg-info text-dark rounded-pill fs-6 ms-2">@(Model.VerilenIsler?.Count ?? 0)</span></h4>
+
+    @if (Model.VerilenIsler == null || !Model.VerilenIsler.Any())
+    {
+        <div class="alert alert-light border shadow-sm rounded-4 text-center p-5">
+            <h5 class="fw-bold text-secondary mb-2">Henüz Yorum Yok</h5>
+            <p class="text-muted mb-0">Bu işveren için henüz bir freelancer değerlendirmesi yapılmamış.</p>
+        </div>
+    }
+    else
+    {
+        <div class="row row-cols-1 g-4 mb-5">
+            @foreach (var islem in Model.VerilenIsler)
+            {
+                <div class="col">
+                    <div class="card shadow-sm border-0 rounded-4 border-start border-5 border-warning">
+                        <div class="card-body p-4">
+                            <div class="d-flex justify-content-between align-items-start mb-3">
+                                <div>
+                                    <h6 class="fw-bold text-dark mb-1">İlan: @islem.Ilan?.Baslik</h6>
+                                    <small class="text-muted">
+                                        Değerlendiren Freelancer: <strong>@islem.Freelancer?.Ad @islem.Freelancer?.Soyad</strong>
+                                    </small>
+                                </div>
+                                <div class="text-end">
+                                    <div class="text-warning fs-5" style="letter-spacing: 2px;">
+                                        @for (int i = 0; i < islem.IsverenIcinPuan.Value; i++) { <text>★</text> }
+                                        @for (int i = islem.IsverenIcinPuan.Value; i < 5; i++) { <text>☆</text> }
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="p-3 bg-light rounded-3 border border-light">
+                                <p class="text-secondary mb-0 fst-italic">"@islem.IsverenIcinDegerlendirme"</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            }
+        </div>
+    }
+</div>

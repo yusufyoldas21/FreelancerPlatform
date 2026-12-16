@@ -1,0 +1,47 @@
+@page
+@model IsPlatformu.Pages_Isverenler.CreateModel
+
+@{
+    ViewData["Title"] = "İşveren Profili Oluştur";
+}
+
+<div class="row justify-content-center mt-5 mb-5">
+    <div class="col-md-8 col-lg-6">
+        
+        <div class="text-center mb-4">
+            <h2 class="fw-bold text-success">İşveren Profilinizi Oluşturun</h2>
+            <p class="text-muted">İlan yayınlamak ve yetenekli freelancerlarla çalışmak için son bir adım kaldı.</p>
+        </div>
+
+        <div class="card shadow-sm border-0 rounded-4 border-top border-success border-4">
+            <div class="card-body p-4 p-md-5">
+                
+                <form method="post">
+                    <div asp-validation-summary="ModelOnly" class="alert alert-danger rounded-3 small"></div>
+                    
+                    <div class="row g-3 mb-5">
+                        <div class="col-md-6">
+                            <label asp-for="Isveren.Ad" class="form-label fw-bold text-dark">Adınız</label>
+                            <input asp-for="Isveren.Ad" class="form-control bg-light border-0 shadow-none" placeholder="Örn: Ayşe" required />
+                            <span asp-validation-for="Isveren.Ad" class="text-danger small"></span>
+                        </div>
+                        <div class="col-md-6">
+                            <label asp-for="Isveren.Soyad" class="form-label fw-bold text-dark">Soyadınız</label>
+                            <input asp-for="Isveren.Soyad" class="form-control bg-light border-0 shadow-none" placeholder="Örn: Demir" required />
+                            <span asp-validation-for="Isveren.Soyad" class="text-danger small"></span>
+                        </div>
+                    </div>
+
+                    <div class="d-grid">
+                        <button type="submit" class="btn btn-success btn-lg fw-bold rounded-pill shadow-sm">Profilimi Oluştur ve Başla</button>
+                    </div>
+                </form>
+
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    @{await Html.RenderPartialAsync("_ValidationScriptsPartial");}
+}

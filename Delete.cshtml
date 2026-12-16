@@ -1,0 +1,40 @@
+@page
+@model IsPlatformu.Pages_Isverenler.DeleteModel
+
+@{
+    ViewData["Title"] = "Delete";
+}
+
+<h1>İşvereni Sil</h1>
+
+<h3> Bu işvereni silmek istediğinize emin misiniz?</h3>
+<div>
+    <h4>Isveren</h4>
+    <hr />
+    <dl class="row">
+        <dt class="col-sm-2">
+            @Html.DisplayNameFor(model => model.Isveren.Ad)
+        </dt>
+        <dd class="col-sm-10">
+            @Html.DisplayFor(model => model.Isveren.Ad)
+        </dd>
+        <dt class="col-sm-2">
+            @Html.DisplayNameFor(model => model.Isveren.Soyad)
+        </dt>
+        <dd class="col-sm-10">
+            @Html.DisplayFor(model => model.Isveren.Soyad)
+        </dd>
+        <dt class="col-sm-2">
+            @Html.DisplayNameFor(model => model.Isveren.Eposta)
+        </dt>
+        <dd class="col-sm-10">
+            @Html.DisplayFor(model => model.Isveren.Eposta)
+        </dd>
+    </dl>
+    
+    <form method="post">
+        <input type="hidden" asp-for="Isveren.Id" />
+        <input type="submit" value="SİL" class="btn btn-danger" /> |
+        <a asp-page="./Index">İptal ve Listeye Dön</a>
+    </form>
+</div>

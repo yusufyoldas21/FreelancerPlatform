@@ -1,0 +1,215 @@
+@page
+@model IsPlatformu.Pages.Teklifler.BasvurularimModel
+@{
+    ViewData["Title"] = "Başvurularım";
+}
+
+<div class="d-flex justify-content-between align-items-center mb-4 mt-4">
+    <div>
+        <h2 class="fw-bold text-primary m-0">Verdiğim Teklifler</h2>
+        <p class="text-muted small mb-0 mt-1">İş ilanlarına yaptığınız başvuruların güncel durumunu buradan takip edebilirsiniz.</p>
+    </div>
+    <a asp-page="/IsPanosu" class="btn btn-primary fw-bold shadow-sm rounded-pill px-4">Yeni İş Bul</a>
+</div>
+
+@if (Model.Teklifler == null || !Model.Teklifler.Any())
+{
+    <div class="alert alert-light border shadow-sm rounded-4 text-center p-5 mt-4">
+        <h4 class="fw-bold text-secondary mb-3">Henüz hiçbir işe başvurmadınız.</h4>
+        <a asp-page="/IsPanosu" class="btn btn-primary fw-bold px-4 rounded-pill">İş Panosuna Git</a>
+    </div>
+}
+else
+{
+    <div class="row row-cols-1 g-4 mb-5">
+        @foreach (var teklif in Model.Teklifler)
+        {
+            string borderClass = "border-warning";
+            string badgeClass = "bg-warning text-dark";
+            
+            if (teklif.Durum == "Kabul Edildi") { borderClass = "border-success"; badgeClass = "bg-success"; }
+            else if (teklif.Durum == "Reddedildi") { borderClass = "border-danger"; badgeClass = "bg-danger"; }
+            else if (teklif.Durum == "Tamamlandı") { borderClass = "border-info"; badgeClass = "bg-info text-dark"; }
+
+            <div class="col">
+                <div class="card shadow-sm border-0 rounded-4 border-start border-5 @borderClass">
+                    <div class="card-body p-4">
+                        <div class="row align-items-center">
+                            
+                            <!-- İlan Bilgileri -->
+                            <div class="col-md-5 mb-3 mb-md-0">
+                                <small class="text-muted d-block mb-1">İlan Başlığı</small>
+                                <h5 class="fw-bold text-dark text-truncate mb-1">
+                                    <a asp-page="/Ilanlar/Details" asp-route-id="@teklif.IlanId" class="text-decoration-none text-dark">
+                                        @teklif.Ilan?.Baslik
+                                    </a>
+                                </h5>
+                                
+                                <!-- İŞVEREN LİNKİ VE PUANI -->
+                                <small class="text-muted d-flex align-items-center mt-1">
+                                    <span class="me-1">İşveren:</span>
+                                    <a asp-page="/Isverenler/Details" asp-route-id="@teklif.Ilan?.IsverenId" class="text-decoration-none fw-bold text-dark me-2">
+                                        @teklif.Ilan?.Isveren?.Ad @teklif.Ilan?.Isveren?.Soyad
+                                    </a>
+                                    
+                                    @if (teklif.Ilan != null && Model.IsverenPuanlari.ContainsKey(teklif.Ilan.IsverenId))
+                                    {
+                                        <span class="badge bg-warning text-dark shadow-sm" style="font-size: 0.75rem;">
+                                            ★ @Model.IsverenPuanlari[teklif.Ilan.IsverenId].ToString("0.0")
+                                        </span>
+                                    }
+                                    else
+                                    {
+                                        <span class="badge bg-light text-secondary border shadow-sm" style="font-size: 0.70rem;">Yeni</span>
+                                    }
+                                </small>
+                            </div>
+
+                            <!-- Teklif Edilen Fiyat ve Mesaj -->
+                            <div class="col-md-4 mb-3 mb-md-0 border-start px-md-4">
+                                <small class="text-muted d-block mb-1">Senin Teklifin</small>
+                                <h5 class="fw-bold text-primary mb-1">@teklif.Fiyat ₺</h5>
+                                <p class="text-secondary small mb-0 text-truncate" title="@teklif.Mesaj">"@teklif.Mesaj"</p>
+                                
+                                @if (teklif.Durum == "Bekliyor")
+                                {
+                                    <button class="btn btn-outline-primary btn-sm mt-2 rounded-pill px-3 shadow-sm" data-bs-toggle="collapse" data-bs-target="#edit-@teklif.Id">
+                                        Teklifi Düzenle ✎
+                                    </button>
+                                }
+                            </div>
+
+                            <!-- Durum Rozeti -->
+                            <div class="col-md-3 text-md-end border-start px-md-4 d-flex flex-column justify-content-center">
+                                <small class="text-muted d-block mb-2">Başvuru Durumu</small>
+                                <div><span class="badge @badgeClass p-2 px-3 fs-6 rounded-pill shadow-sm">@teklif.Durum</span></div>
+                            </div>
+                        </div>
+
+                        <!-- ZAMAN SAYACI (KABUL EDİLENLER İÇİN) -->
+                        @if (teklif.Durum == "Kabul Edildi" && teklif.KabulTarihi.HasValue && teklif.Ilan != null)
+                        {
+                            var teslimTarihi = teklif.KabulTarihi.Value.AddDays(Convert.ToDouble(teklif.Ilan.Sure));
+                            var kalanSure = teslimTarihi - DateTime.Now;
+
+                            <div class="mt-4 p-3 bg-light rounded-3 border border-success border-opacity-50">
+                                <div class="d-flex justify-content-between align-items-center">
+                                    <div>
+                                        <h6 class="fw-bold text-success mb-1">🚀 İş Başladı! Teslimat Bekleniyor</h6>
+                                        <small class="text-muted">Tahmini Süre: @teklif.Ilan.Sure Gün</small>
+                                    </div>
+                                    <div class="text-end">
+                                        @if (kalanSure.TotalSeconds > 0)
+                                        {
+                                            <span class="badge bg-success fs-5 p-2 rounded-3 shadow-sm">⏳ Kalan: @kalanSure.Days Gün, @kalanSure.Hours Saat</span>
+                                        }
+                                        else
+                                        {
+                                            <span class="badge bg-danger fs-5 p-2 rounded-3 shadow-sm">⚠️ Teslim Süresi Doldu!</span>
+                                        }
+                                    </div>
+                                </div>
+                            </div>
+                        }
+
+                        <!-- İŞ TAMAMLANDIĞINDA ÇIKACAK DEĞERLENDİRME BÖLÜMÜ -->
+                        @if (teklif.Durum == "Tamamlandı")
+                        {
+                            <div class="row mt-4 g-3">
+                                
+                                <!-- 1. İŞVERENİ DEĞERLENDİR (FREELANCER'IN YORUMU) -->
+                                <div class="col-md-6">
+                                    <div class="p-3 h-100 bg-info bg-opacity-10 rounded-3 border border-info border-opacity-50">
+                                        <h6 class="fw-bold text-info mb-3">🏆 İşvereni Değerlendir</h6>
+                                        
+                                        @if (!teklif.IsverenIcinPuan.HasValue)
+                                        {
+                                            <button class="btn btn-outline-info btn-sm rounded-pill px-4 shadow-sm w-100" data-bs-toggle="collapse" data-bs-target="#rate-employer-@teklif.Id">
+                                                ⭐ İşverene Puan Ver ve Yorum Yap
+                                            </button>
+                                            
+                                            <div class="collapse mt-3 border-top border-info pt-3" id="rate-employer-@teklif.Id">
+                                                <form method="post" asp-page-handler="IsvereniDegerlendir" class="d-flex flex-column gap-2 bg-white p-3 rounded-3 shadow-sm">
+                                                    <input type="hidden" name="teklifId" value="@teklif.Id" />
+                                                    
+                                                    <label class="small text-muted mb-0 fw-bold">Puanın (1-5)</label>
+                                                    <select name="puan" class="form-select form-select-sm border-info" required>
+                                                        <option value="5">⭐⭐⭐⭐⭐ (5)</option>
+                                                        <option value="4">⭐⭐⭐⭐ (4)</option>
+                                                        <option value="3">⭐⭐⭐ (3)</option>
+                                                        <option value="2">⭐⭐ (2)</option>
+                                                        <option value="1">⭐ (1)</option>
+                                                    </select>
+                                                    
+                                                    <label class="small text-muted mb-0 fw-bold">Yorumun</label>
+                                                    <input type="text" class="form-control form-control-sm border-info" name="degerlendirme" placeholder="Harika işveren..." required />
+                                                    
+                                                    <button type="submit" class="btn btn-info btn-sm text-white fw-bold rounded-3 shadow-sm mt-2">Gönder</button>
+                                                </form>
+                                            </div>
+                                        }
+                                        else
+                                        {
+                                            <div class="d-flex align-items-center mb-1">
+                                                <span class="text-warning fs-5 me-2" style="letter-spacing: 2px;">
+                                                    @for (int i = 0; i < teklif.IsverenIcinPuan.Value; i++) { <text>★</text> }
+                                                    @for (int i = teklif.IsverenIcinPuan.Value; i < 5; i++) { <text>☆</text> }
+                                                </span>
+                                                <span class="fw-bold text-dark fs-6">@teklif.IsverenIcinPuan.Value / 5</span>
+                                            </div>
+                                            <p class="text-muted small mb-0 fst-italic">"@teklif.IsverenIcinDegerlendirme"</p>
+                                        }
+                                    </div>
+                                </div>
+
+                                <!-- 2. İŞVERENİN SANA YORUMU -->
+                                <div class="col-md-6">
+                                    <div class="p-3 h-100 bg-success bg-opacity-10 rounded-3 border border-success border-opacity-50">
+                                        <h6 class="fw-bold text-success mb-3">🏢 İşverenin Sana Yorumu</h6>
+                                        @if (teklif.Puan.HasValue)
+                                        {
+                                            <div class="d-flex align-items-center mb-1">
+                                                <span class="text-warning fs-5 me-2" style="letter-spacing: 2px;">
+                                                    @for (int i = 0; i < teklif.Puan.Value; i++) { <text>★</text> }
+                                                    @for (int i = teklif.Puan.Value; i < 5; i++) { <text>☆</text> }
+                                                </span>
+                                                <span class="fw-bold text-dark fs-6">@teklif.Puan.Value / 5</span>
+                                            </div>
+                                            <p class="text-muted small mb-0 fst-italic">"@teklif.Degerlendirme"</p>
+                                        }
+                                        else
+                                        {
+                                            <p class="text-muted small mb-0">İşveren henüz bu iş için seni değerlendirmedi.</p>
+                                        }
+                                    </div>
+                                </div>
+                                
+                            </div>
+                        }
+
+                        <!-- Düzenleme Formu (Bekleyenler için) -->
+                        @if (teklif.Durum == "Bekliyor")
+                        {
+                            <div class="collapse mt-3 border-top pt-3" id="edit-@teklif.Id">
+                                <form method="post" asp-page-handler="Duzenle" class="row g-2 align-items-end">
+                                    <input type="hidden" name="teklifId" value="@teklif.Id" />
+                                    <div class="col-md-3">
+                                        <label class="small text-muted mb-1 fw-bold">Yeni Bütçe (₺)</label>
+                                        <input type="number" class="form-control" name="yeniFiyat" value="@teklif.Fiyat" required />
+                                    </div>
+                                    <div class="col-md-7">
+                                        <label class="small text-muted mb-1 fw-bold">Yeni Mesaj</label>
+                                        <input type="text" class="form-control" name="yeniMesaj" value="@teklif.Mesaj" required />
+                                    </div>
+                                    <div class="col-md-2">
+                                        <button type="submit" class="btn btn-success w-100 fw-bold rounded-pill shadow-sm">Kaydet</button>
+                                    </div>
+                                </form>
+                            </div>
+                        }
+                    </div>
+                </div>
+            </div>
+        }
+    </div>
+}
