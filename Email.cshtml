@@ -1,0 +1,48 @@
+﻿@page
+@model EmailModel
+@{
+    ViewData["Title"] = "E-posta Yönetimi";
+    ViewData["ActivePage"] = ManageNavPages.Email;
+}
+
+<h4 class="fw-bold mb-3 text-primary">@ViewData["Title"]</h4>
+<partial name="_StatusMessage" for="StatusMessage" />
+
+<div class="row">
+    <div class="col-md-8">
+        <form id="email-form" method="post" class="card shadow-sm border-0 p-4 rounded-3">
+            <div asp-validation-summary="All" class="text-danger mb-3" role="alert"></div>
+            
+            @if (Model.IsEmailConfirmed)
+            {
+                <div class="form-floating mb-3 input-group">
+                    <input asp-for="Email" class="form-control bg-light" placeholder="Lütfen e-postanızı girin." disabled />
+                    <div class="input-group-append">
+                        <span class="h-100 input-group-text text-success font-weight-bold">✓</span>
+                    </div>
+                    <label asp-for="Email" class="form-label">Mevcut E-posta</label>
+                </div>
+            }
+            else
+            {
+                <div class="form-floating mb-3">
+                    <input asp-for="Email" class="form-control bg-light" placeholder="Lütfen e-postanızı girin." disabled />
+                    <label asp-for="Email" class="form-label">Mevcut E-posta</label>
+                    <button id="email-verification" type="submit" asp-page-handler="SendVerificationEmail" class="btn btn-link">Doğrulama e-postası gönder</button>
+                </div>
+            }
+            
+            <div class="form-floating mb-4">
+                <input asp-for="Input.NewEmail" class="form-control" autocomplete="email" aria-required="true" placeholder="Lütfen yeni e-postanızı girin." />
+                <label asp-for="Input.NewEmail" class="form-label">Yeni E-posta Adresi</label>
+                <span asp-validation-for="Input.NewEmail" class="text-danger small"></span>
+            </div>
+            
+            <button id="change-email-button" type="submit" asp-page-handler="ChangeEmail" class="w-100 btn btn-lg btn-primary fw-bold shadow-sm">E-postayı Değiştir</button>
+        </form>
+    </div>
+</div>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+}

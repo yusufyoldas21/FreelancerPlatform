@@ -1,0 +1,69 @@
+﻿@page
+@model TwoFactorAuthenticationModel
+@{
+    ViewData["Title"] = "İki Adımlı Doğrulama (2FA)";
+    ViewData["ActivePage"] = ManageNavPages.TwoFactorAuthentication;
+}
+
+<h4 class="fw-bold mb-3 text-primary">@ViewData["Title"]</h4>
+<partial name="_StatusMessage" for="StatusMessage" />
+
+<div class="row">
+    <div class="col-md-10">
+        <div class="card shadow-sm border-0 p-4 rounded-3 mb-4">
+            
+            @if (Model.Is2faEnabled)
+            {
+                if (Model.RecoveryCodesLeft == 0)
+                {
+                    <div class="alert alert-danger shadow-sm rounded-3">
+                        <h5 class="fw-bold">Kurtarma kodunuz kalmadı.</h5>
+                        <p class="mb-0">Uygulamanızla giriş yapabilmek için <a asp-page="./GenerateRecoveryCodes" class="alert-link">yeni kurtarma kodları oluşturmanız</a> gerekmektedir.</p>
+                    </div>
+                }
+                else if (Model.RecoveryCodesLeft == 1)
+                {
+                    <div class="alert alert-danger shadow-sm rounded-3">
+                        <h5 class="fw-bold">1 adet kurtarma kodunuz kaldı.</h5>
+                        <p class="mb-0"><a asp-page="./GenerateRecoveryCodes" class="alert-link">Yeni kurtarma kodları oluşturabilirsiniz</a>.</p>
+                    </div>
+                }
+                else if (Model.RecoveryCodesLeft <= 3)
+                {
+                    <div class="alert alert-warning shadow-sm rounded-3">
+                        <h5 class="fw-bold">@Model.RecoveryCodesLeft adet kurtarma kodunuz kaldı.</h5>
+                        <p class="mb-0"><a asp-page="./GenerateRecoveryCodes" class="alert-link">Yeni kurtarma kodları oluşturmalısınız</a>.</p>
+                    </div>
+                }
+
+                <div class="d-flex gap-2 flex-wrap mb-4">
+                    @if (Model.IsMachineRemembered)
+                    {
+                        <form method="post" style="display: inline-block">
+                            <button type="submit" class="btn btn-outline-dark fw-bold">Bu Tarayıcıyı Unut</button>
+                        </form>
+                    }
+                    <a asp-page="./Disable2fa" class="btn btn-outline-danger fw-bold">2FA'yı Devre Dışı Bırak</a>
+                    <a asp-page="./GenerateRecoveryCodes" class="btn btn-outline-warning fw-bold text-dark">Kurtarma Kodlarını Sıfırla</a>
+                </div>
+            }
+            
+            <h5 class="fw-bold border-top pt-4">Kimlik Doğrulayıcı Uygulama</h5>
+            <div class="mt-3">
+                @if (!Model.HasAuthenticator)
+                {
+                    <a id="enable-authenticator" asp-page="./EnableAuthenticator" class="btn btn-success fw-bold">Kimlik Doğrulayıcı Uygulama Ekle</a>
+                }
+                else
+                {
+                    <a id="enable-authenticator" asp-page="./EnableAuthenticator" class="btn btn-success fw-bold">Uygulamayı Kur</a>
+                    <a id="reset-authenticator" asp-page="./ResetAuthenticator" class="btn btn-outline-danger fw-bold ms-2">Uygulamayı Sıfırla</a>
+                }
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+}
