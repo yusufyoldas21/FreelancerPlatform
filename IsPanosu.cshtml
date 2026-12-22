@@ -1,0 +1,1099 @@
+﻿@page
+@model IsPlatformu.Pages.IsPanosuModel
+@{
+    ViewData["Title"] = "İş Panosu";
+    var trCulture = new System.Globalization.CultureInfo("tr-TR");
+    var invCulture = System.Globalization.CultureInfo.InvariantCulture;
+
+    var isEmployer = User.Identity?.IsAuthenticated == true && User.IsInRole("Isveren");
+    var ilanlar = Model.Ilanlar?.ToList() ?? new List<IsPlatformu.Models.Ilan>();
+    var ilanSayisi = ilanlar.Count;
+    var isverenSayisi = ilanlar.Where(i => i.IsverenId > 0).Select(i => i.IsverenId).Distinct().Count();
+
+    var tumBeceriler = ilanlar
+        .SelectMany(i => (i.GerekliBeceriler ?? "")
+            .Split(new[] { ',', ';' }, StringSplitOptions.RemoveEmptyEntries)
+            .Select(b => b.Trim())
+            .Where(b => !string.IsNullOrEmpty(b)))
+        .GroupBy(b => b, StringComparer.Create(trCulture, true))
+        .OrderByDescending(g => g.Count())
+        .ThenBy(g => g.Key, StringComparer.Create(trCulture, false))
+        .Select(g => g.First())
+        .ToList();
+
+    var oneCikanBeceriler = tumBeceriler.Take(8).ToList();
+    var beceriSayisi = tumBeceriler.Count;
+
+    var avatarRenkleri = new[]
+    {
+        "linear-gradient(135deg, #4f46e5 0%, #7c3aed 100%)",
+        "linear-gradient(135deg, #047857 0%, #10b981 100%)",
+        "linear-gradient(135deg, #0284c7 0%, #38bdf8 100%)",
+        "linear-gradient(135deg, #d97706 0%, #f59e0b 100%)",
+        "linear-gradient(135deg, #be123c 0%, #f43f5e 100%)"
+    };
+}
+
+<style>
+    /* =========================================================
+       İş Platformu - İş Panosu Özel Stilleri (.jb-* izole alan)
+       ========================================================= */
+    .jb-wrapper {
+        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+        color: #0f172a;
+        padding-bottom: 2.5rem;
+    }
+
+    /* ---------------- Üst Hero Başlık ---------------- */
+    .jb-hero {
+        position: relative;
+        overflow: hidden;
+        background: linear-gradient(135deg, #0f172a 0%, #1e1b4b 48%, #4338ca 100%);
+        color: #ffffff;
+        border-radius: 1.4rem;
+        padding: 2.5rem 2.25rem;
+        margin-bottom: 1.5rem;
+        box-shadow: 0 20px 44px rgba(30, 27, 75, 0.2);
+    }
+
+    .jb-hero::before {
+        content: "";
+        position: absolute;
+        top: -110px;
+        right: -80px;
+        width: 340px;
+        height: 340px;
+        border-radius: 50%;
+        background: radial-gradient(circle, rgba(129, 140, 248, 0.35) 0%, rgba(129, 140, 248, 0) 70%);
+        pointer-events: none;
+    }
+
+    .jb-hero::after {
+        content: "";
+        position: absolute;
+        bottom: -120px;
+        left: -60px;
+        width: 280px;
+        height: 280px;
+        border-radius: 50%;
+        background: radial-gradient(circle, rgba(16, 185, 129, 0.22) 0%, rgba(16, 185, 129, 0) 70%);
+        pointer-events: none;
+    }
+
+    .jb-hero-inner {
+        position: relative;
+        z-index: 2;
+    }
+
+    .jb-eyebrow {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.5rem;
+        background: rgba(255, 255, 255, 0.12);
+        border: 1px solid rgba(255, 255, 255, 0.22);
+        color: #e0e7ff;
+        font-size: 0.8rem;
+        font-weight: 700;
+        padding: 0.36rem 0.85rem;
+        border-radius: 999px;
+        margin-bottom: 0.9rem;
+    }
+
+    .jb-pulse-dot {
+        width: 8px;
+        height: 8px;
+        border-radius: 50%;
+        background-color: #34d399;
+        animation: jbPulse 2.2s ease-in-out infinite;
+    }
+
+    @@keyframes jbPulse {
+        0%, 100% { box-shadow: 0 0 0 0 rgba(52, 211, 153, 0.55); }
+        50% { box-shadow: 0 0 0 6px rgba(52, 211, 153, 0); }
+    }
+
+    .jb-hero-title {
+        font-size: clamp(1.75rem, 3.2vw, 2.5rem);
+        font-weight: 800;
+        letter-spacing: -0.03em;
+        color: #ffffff;
+        margin-bottom: 0.55rem;
+    }
+
+    .jb-hero-subtitle {
+        color: #dbeafe;
+        font-size: 1.02rem;
+        line-height: 1.6;
+        max-width: 580px;
+        margin-bottom: 0;
+    }
+
+    .jb-stat-grid {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 0.75rem;
+    }
+
+    .jb-stat-box {
+        background: rgba(255, 255, 255, 0.1);
+        border: 1px solid rgba(255, 255, 255, 0.18);
+        backdrop-filter: blur(8px);
+        border-radius: 1rem;
+        padding: 0.95rem 0.85rem;
+        text-align: center;
+    }
+
+    .jb-stat-value {
+        font-size: 1.55rem;
+        font-weight: 800;
+        line-height: 1.1;
+        color: #ffffff;
+    }
+
+    .jb-stat-label {
+        font-size: 0.74rem;
+        color: #c7d2fe;
+        margin-top: 0.25rem;
+        font-weight: 600;
+    }
+
+    .jb-btn-hero {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 0.45rem;
+        background-color: #ffffff;
+        color: #1e1b4b;
+        font-weight: 700;
+        font-size: 0.9rem;
+        padding: 0.65rem 1.2rem;
+        border-radius: 0.75rem;
+        text-decoration: none;
+        box-shadow: 0 8px 20px rgba(15, 23, 42, 0.2);
+        transition: transform 0.18s ease, background-color 0.18s ease;
+    }
+
+    .jb-btn-hero:hover {
+        color: #312e81;
+        background-color: #f8fafc;
+        transform: translateY(-2px);
+    }
+
+    /* ---------------- Arama & Filtre Çubuğu ---------------- */
+    .jb-toolbar {
+        background-color: #ffffff;
+        border: 1px solid #e2e8f0;
+        border-radius: 1.2rem;
+        padding: 1.25rem;
+        margin-bottom: 1.75rem;
+        box-shadow: 0 6px 20px rgba(15, 23, 42, 0.04);
+    }
+
+    .jb-search-wrap {
+        position: relative;
+    }
+
+    .jb-search-icon {
+        position: absolute;
+        left: 0.95rem;
+        top: 50%;
+        transform: translateY(-50%);
+        color: #64748b;
+        pointer-events: none;
+    }
+
+    .jb-search-input {
+        width: 100%;
+        padding: 0.68rem 2.5rem 0.68rem 2.65rem;
+        border: 1px solid #cbd5e1;
+        border-radius: 0.75rem;
+        font-size: 0.93rem;
+        color: #0f172a;
+        background-color: #f8fafc;
+        transition: all 0.18s ease;
+    }
+
+    .jb-search-input:focus {
+        outline: none;
+        border-color: #4f46e5;
+        background-color: #ffffff;
+        box-shadow: 0 0 0 0.2rem rgba(79, 70, 229, 0.14);
+    }
+
+    .jb-search-clear {
+        position: absolute;
+        right: 0.6rem;
+        top: 50%;
+        transform: translateY(-50%);
+        border: none;
+        background: #e2e8f0;
+        color: #475569;
+        width: 24px;
+        height: 24px;
+        border-radius: 50%;
+        font-size: 0.85rem;
+        line-height: 1;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        cursor: pointer;
+    }
+
+    .jb-search-clear:hover {
+        background: #cbd5e1;
+        color: #0f172a;
+    }
+
+    .jb-select {
+        border: 1px solid #cbd5e1;
+        border-radius: 0.75rem;
+        padding: 0.68rem 0.95rem;
+        font-size: 0.92rem;
+        color: #0f172a;
+        background-color: #f8fafc;
+        font-weight: 500;
+        width: 100%;
+        cursor: pointer;
+    }
+
+    .jb-select:focus {
+        outline: none;
+        border-color: #4f46e5;
+        background-color: #ffffff;
+        box-shadow: 0 0 0 0.2rem rgba(79, 70, 229, 0.14);
+    }
+
+    .jb-rated-toggle {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 0.4rem;
+        width: 100%;
+        padding: 0.68rem 0.95rem;
+        border-radius: 0.75rem;
+        border: 1px solid #cbd5e1;
+        background-color: #ffffff;
+        color: #334155;
+        font-size: 0.88rem;
+        font-weight: 600;
+        cursor: pointer;
+        transition: all 0.18s ease;
+    }
+
+    .jb-rated-toggle:hover {
+        border-color: #f59e0b;
+        background-color: #fffbeb;
+        color: #92400e;
+    }
+
+    .jb-rated-toggle.active {
+        background-color: #fffbeb;
+        border-color: #f59e0b;
+        color: #92400e;
+        box-shadow: 0 4px 12px rgba(245, 158, 11, 0.16);
+    }
+
+    .jb-chips-row {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 0.45rem;
+        margin-top: 0.95rem;
+        padding-top: 0.95rem;
+        border-top: 1px solid #f1f5f9;
+    }
+
+    .jb-chip {
+        border: 1px solid #e2e8f0;
+        background-color: #f8fafc;
+        color: #475569;
+        font-size: 0.8rem;
+        font-weight: 600;
+        padding: 0.34rem 0.8rem;
+        border-radius: 999px;
+        cursor: pointer;
+        transition: all 0.16s ease;
+    }
+
+    .jb-chip:hover {
+        border-color: #a5b4fc;
+        background-color: #eef2ff;
+        color: #3730a3;
+    }
+
+    .jb-chip.active {
+        background-color: #4f46e5;
+        border-color: #4f46e5;
+        color: #ffffff;
+        box-shadow: 0 4px 10px rgba(79, 70, 229, 0.24);
+    }
+
+    .jb-result-meta {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        flex-wrap: wrap;
+        gap: 0.5rem;
+        margin-bottom: 1rem;
+        padding: 0 0.15rem;
+    }
+
+    .jb-reset-link {
+        background: none;
+        border: none;
+        padding: 0;
+        font-size: 0.85rem;
+        font-weight: 700;
+        color: #4f46e5;
+        cursor: pointer;
+        text-decoration: underline;
+    }
+
+    .jb-reset-link:hover {
+        color: #312e81;
+    }
+
+    /* ---------------- İlan Kartları ---------------- */
+    .jb-card {
+        background-color: #ffffff;
+        border: 1px solid #e2e8f0;
+        border-radius: 1.2rem;
+        padding: 1.45rem;
+        height: 100%;
+        display: flex;
+        flex-direction: column;
+        box-shadow: 0 4px 14px rgba(15, 23, 42, 0.03);
+        transition: transform 0.22s ease, box-shadow 0.22s ease, border-color 0.22s ease;
+        position: relative;
+        overflow: hidden;
+    }
+
+    .jb-card::before {
+        content: "";
+        position: absolute;
+        top: 0;
+        left: 0;
+        right: 0;
+        height: 3.5px;
+        background: linear-gradient(90deg, #4f46e5 0%, #10b981 100%);
+        opacity: 0;
+        transition: opacity 0.22s ease;
+    }
+
+    .jb-card:hover {
+        transform: translateY(-4px);
+        border-color: #c7d2fe;
+        box-shadow: 0 18px 34px rgba(15, 23, 42, 0.09);
+    }
+
+    .jb-card:hover::before {
+        opacity: 1;
+    }
+
+    .jb-employer-row {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 0.75rem;
+        margin-bottom: 1.05rem;
+    }
+
+    .jb-employer-info {
+        display: flex;
+        align-items: center;
+        gap: 0.65rem;
+        min-width: 0;
+    }
+
+    .jb-avatar {
+        width: 38px;
+        height: 38px;
+        border-radius: 0.75rem;
+        color: #ffffff;
+        font-weight: 800;
+        font-size: 0.84rem;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        flex-shrink: 0;
+        box-shadow: 0 4px 10px rgba(15, 23, 42, 0.14);
+    }
+
+    .jb-employer-meta {
+        min-width: 0;
+    }
+
+    .jb-employer-label {
+        font-size: 0.7rem;
+        color: #64748b;
+        font-weight: 600;
+        text-transform: uppercase;
+        letter-spacing: 0.04em;
+        line-height: 1.1;
+    }
+
+    .jb-employer-link {
+        display: block;
+        font-size: 0.89rem;
+        font-weight: 700;
+        color: #0f172a;
+        text-decoration: none;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+
+    .jb-employer-link:hover {
+        color: #4f46e5;
+    }
+
+    .jb-rating-badge {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.25rem;
+        background-color: #fffbeb;
+        color: #b45309;
+        border: 1px solid #fde68a;
+        font-size: 0.78rem;
+        font-weight: 800;
+        padding: 0.28rem 0.6rem;
+        border-radius: 999px;
+        flex-shrink: 0;
+    }
+
+    .jb-new-badge {
+        display: inline-flex;
+        align-items: center;
+        background-color: #f1f5f9;
+        color: #64748b;
+        border: 1px solid #e2e8f0;
+        font-size: 0.72rem;
+        font-weight: 700;
+        padding: 0.25rem 0.6rem;
+        border-radius: 999px;
+        flex-shrink: 0;
+    }
+
+    .jb-card-title {
+        font-size: 1.14rem;
+        font-weight: 800;
+        color: #0f172a;
+        line-height: 1.35;
+        letter-spacing: -0.015em;
+        margin-bottom: 0.85rem;
+        display: -webkit-box;
+        -webkit-line-clamp: 2;
+        -webkit-box-orient: vertical;
+        overflow: hidden;
+        min-height: 2.7em;
+    }
+
+    .jb-metrics {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 0.55rem;
+        margin-bottom: 1rem;
+    }
+
+    .jb-metric-pill {
+        display: flex;
+        align-items: center;
+        gap: 0.5rem;
+        padding: 0.55rem 0.75rem;
+        border-radius: 0.75rem;
+        border: 1px solid transparent;
+    }
+
+    .jb-metric-budget {
+        background-color: #ecfdf5;
+        border-color: #a7f3d0;
+        color: #065f46;
+    }
+
+    .jb-metric-duration {
+        background-color: #f0f9ff;
+        border-color: #bae6fd;
+        color: #075985;
+    }
+
+    .jb-metric-label {
+        font-size: 0.68rem;
+        font-weight: 700;
+        text-transform: uppercase;
+        letter-spacing: 0.04em;
+        opacity: 0.82;
+        line-height: 1.1;
+    }
+
+    .jb-metric-val {
+        font-size: 0.96rem;
+        font-weight: 800;
+        line-height: 1.2;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+
+    .jb-card-desc {
+        color: #475569;
+        font-size: 0.92rem;
+        line-height: 1.62;
+        margin-bottom: 1.15rem;
+        display: -webkit-box;
+        -webkit-line-clamp: 3;
+        -webkit-box-orient: vertical;
+        overflow: hidden;
+    }
+
+    .jb-skills-box {
+        margin-top: auto;
+        padding-top: 0.95rem;
+        border-top: 1px solid #f1f5f9;
+        margin-bottom: 1.15rem;
+    }
+
+    .jb-skills-label {
+        font-size: 0.73rem;
+        font-weight: 700;
+        color: #64748b;
+        text-transform: uppercase;
+        letter-spacing: 0.04em;
+        margin-bottom: 0.45rem;
+        display: block;
+    }
+
+    .jb-skill-list {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.35rem;
+    }
+
+    .jb-skill-pill {
+        display: inline-block;
+        font-size: 0.75rem;
+        font-weight: 600;
+        color: #3730a3;
+        background-color: #eef2ff;
+        border: 1px solid #e0e7ff;
+        border-radius: 999px;
+        padding: 0.22rem 0.62rem;
+    }
+
+    .jb-skill-more {
+        font-size: 0.73rem;
+        font-weight: 700;
+        color: #64748b;
+        background-color: #f1f5f9;
+        border: 1px solid #e2e8f0;
+        border-radius: 999px;
+        padding: 0.22rem 0.55rem;
+    }
+
+    .jb-btn-apply {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 0.45rem;
+        width: 100%;
+        padding: 0.72rem 1rem;
+        border-radius: 0.8rem;
+        background-color: #047857;
+        border: 1px solid #047857;
+        color: #ffffff;
+        font-weight: 700;
+        font-size: 0.92rem;
+        text-decoration: none;
+        box-shadow: 0 4px 12px rgba(4, 120, 87, 0.2);
+        transition: all 0.18s ease;
+    }
+
+    .jb-btn-apply:hover {
+        background-color: #065f46;
+        border-color: #065f46;
+        color: #ffffff;
+        transform: translateY(-1px);
+        box-shadow: 0 8px 18px rgba(4, 120, 87, 0.28);
+    }
+
+    .jb-btn-inspect {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 0.45rem;
+        width: 100%;
+        padding: 0.72rem 1rem;
+        border-radius: 0.8rem;
+        background-color: #f8fafc;
+        border: 1px solid #cbd5e1;
+        color: #1e293b;
+        font-weight: 700;
+        font-size: 0.92rem;
+        text-decoration: none;
+        transition: all 0.18s ease;
+    }
+
+    .jb-btn-inspect:hover {
+        background-color: #eef2ff;
+        border-color: #818cf8;
+        color: #312e81;
+        transform: translateY(-1px);
+    }
+
+    /* ---------------- Boş Durum Kartları ---------------- */
+    .jb-empty-card {
+        background-color: #ffffff;
+        border: 1px dashed #cbd5e1;
+        border-radius: 1.35rem;
+        padding: 3.5rem 1.75rem;
+        text-align: center;
+        box-shadow: 0 6px 20px rgba(15, 23, 42, 0.03);
+    }
+
+    .jb-empty-icon {
+        width: 68px;
+        height: 68px;
+        border-radius: 1.15rem;
+        background-color: #eef2ff;
+        color: #4f46e5;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        margin-bottom: 1.15rem;
+    }
+
+    @@media (max-width: 991.98px) {
+        .jb-hero {
+            padding: 2rem 1.5rem;
+        }
+        .jb-stat-grid {
+            margin-top: 0.75rem;
+        }
+    }
+
+    @@media (max-width: 575.98px) {
+        .jb-hero {
+            padding: 1.65rem 1.25rem;
+            border-radius: 1.1rem;
+        }
+        .jb-stat-box {
+            padding: 0.75rem 0.5rem;
+        }
+        .jb-stat-value {
+            font-size: 1.3rem;
+        }
+        .jb-card {
+            padding: 1.2rem;
+        }
+    }
+
+    @@media (prefers-reduced-motion: reduce) {
+        .jb-pulse-dot,
+        .jb-card,
+        .jb-btn-apply,
+        .jb-btn-inspect,
+        .jb-btn-hero {
+            animation: none !important;
+            transition: none !important;
+        }
+    }
+</style>
+
+<div class="jb-wrapper">
+
+    <!-- ==================== 1. HERO BAŞLIK & ÖZET ==================== -->
+    <section class="jb-hero">
+        <div class="jb-hero-inner">
+            <div class="row align-items-center g-4">
+                <div class="col-lg-7">
+                    <div class="jb-eyebrow">
+                        <span class="jb-pulse-dot"></span>
+                        Canlı Proje Panosu
+                    </div>
+                    <h1 class="jb-hero-title">Güncel İş Fırsatları</h1>
+                    <p class="jb-hero-subtitle">
+                        Yeteneklerinize en uygun projeyi keşfedin, bütçe ve süre detaylarını karşılaştırın
+                        ve hemen teklif vererek çalışmaya başlayın.
+                    </p>
+                    @if (isEmployer)
+                    {
+                        <div class="mt-3 pt-1">
+                            <a asp-page="/Ilanlar/Create" class="jb-btn-hero">
+                                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
+                                Yeni İlan Yayınla
+                            </a>
+                        </div>
+                    }
+                </div>
+
+                <div class="col-lg-5">
+                    <div class="jb-stat-grid">
+                        <div class="jb-stat-box">
+                            <div class="jb-stat-value">@ilanSayisi</div>
+                            <div class="jb-stat-label">Aktif İlan</div>
+                        </div>
+                        <div class="jb-stat-box">
+                            <div class="jb-stat-value">@isverenSayisi</div>
+                            <div class="jb-stat-label">İşveren</div>
+                        </div>
+                        <div class="jb-stat-box">
+                            <div class="jb-stat-value">@beceriSayisi</div>
+                            <div class="jb-stat-label">Farklı Beceri</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    @if (!Model.Ilanlar.Any())
+    {
+        <!-- ==================== VERİTABANI BOŞ DURUMU ==================== -->
+        <div class="jb-empty-card mt-4">
+            <div class="jb-empty-icon">
+                <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="7" width="20" height="14" rx="2" ry="2"></rect><path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"></path></svg>
+            </div>
+            <h3 class="fw-bold text-dark mb-2">Şu an için aktif bir iş ilanı bulunmuyor.</h3>
+            <p class="text-muted mb-4">Tüm işler kapılmış olabilir! Lütfen daha sonra tekrar kontrol edin.</p>
+            @if (isEmployer)
+            {
+                <a asp-page="/Ilanlar/Create" class="jb-btn-apply" style="width:auto; padding:0.75rem 1.5rem;">
+                    İlk İlanınızı Yayınlayın
+                </a>
+            }
+        </div>
+    }
+    else
+    {
+        <!-- ==================== 2. ARAMA, FİLTRE & SIRALAMA ==================== -->
+        <section class="jb-toolbar" aria-label="İlan arama ve filtreleme">
+            <div class="row g-2 g-md-3 align-items-center">
+                <div class="col-lg-5 col-md-12">
+                    <div class="jb-search-wrap">
+                        <span class="jb-search-icon">
+                            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
+                        </span>
+                        <input type="text" id="jbSearchInput" class="jb-search-input"
+                               placeholder="İlan başlığı, açıklama, beceri veya işveren ara..."
+                               autocomplete="off" />
+                        <button type="button" id="jbClearSearch" class="jb-search-clear d-none" aria-label="Aramayı temizle">&times;</button>
+                    </div>
+                </div>
+
+                <div class="col-lg-4 col-sm-7">
+                    <select id="jbSortSelect" class="jb-select" aria-label="İlan sıralama">
+                        <option value="default">Sıralama: Varsayılan</option>
+                        <option value="budget-desc">Bütçe: En Yüksekten Düşüğe</option>
+                        <option value="budget-asc">Bütçe: En Düşükten Yükseğe</option>
+                        <option value="duration-asc">Süre: En Kısa Teslim</option>
+                        <option value="rating-desc">İşveren Puanı: En Yüksek</option>
+                    </select>
+                </div>
+
+                <div class="col-lg-3 col-sm-5">
+                    <button type="button" id="jbRatedToggle" class="jb-rated-toggle" aria-pressed="false">
+                        <svg width="15" height="15" viewBox="0 0 24 24" fill="#f59e0b" stroke="#d97706" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon></svg>
+                        Sadece Puanlılar
+                    </button>
+                </div>
+            </div>
+
+            @if (oneCikanBeceriler.Any())
+            {
+                <div class="jb-chips-row" role="group" aria-label="Beceriye göre hızlı filtre">
+                    <span class="small fw-bold text-muted me-1">Beceriler:</span>
+                    <button type="button" class="jb-chip active" data-skill="">Tümü</button>
+                    @foreach (var beceri in oneCikanBeceriler)
+                    {
+                        <button type="button" class="jb-chip" data-skill="@beceri.ToLower(trCulture)">@beceri</button>
+                    }
+                </div>
+            }
+        </section>
+
+        <!-- Sonuç Sayısı & Temizleme -->
+        <div class="jb-result-meta">
+            <span class="small text-secondary fw-semibold">
+                <strong id="jbVisibleCount" class="text-dark">@ilanSayisi</strong> ilan listeleniyor
+            </span>
+            <button type="button" id="jbResetAll" class="jb-reset-link d-none">Filtreleri Temizle</button>
+        </div>
+
+        <!-- ==================== 3. İLAN KARTLARI ==================== -->
+        <div id="jbCardsGrid" class="row row-cols-1 row-cols-md-2 row-cols-lg-3 g-4">
+            @{
+                var sira = 0;
+            }
+            @foreach (var ilan in Model.Ilanlar)
+            {
+                var ad = ilan.Isveren?.Ad?.Trim() ?? "";
+                var soyad = ilan.Isveren?.Soyad?.Trim() ?? "";
+                var tamAd = $"{ad} {soyad}".Trim();
+                var basHarfler =
+                    (!string.IsNullOrEmpty(ad) ? ad.Substring(0, 1) : "") +
+                    (!string.IsNullOrEmpty(soyad) ? soyad.Substring(0, 1) : "");
+                if (string.IsNullOrEmpty(basHarfler))
+                {
+                    basHarfler = "İV";
+                }
+                basHarfler = basHarfler.ToUpper(trCulture);
+
+                var renkIndex = Math.Abs(ilan.IsverenId) % avatarRenkleri.Length;
+                var avatarBg = avatarRenkleri[renkIndex];
+
+                var puanVar = ilan.IsverenId > 0 && Model.IsverenPuanlari.ContainsKey(ilan.IsverenId);
+                var puanDegeri = puanVar ? Convert.ToString(Model.IsverenPuanlari[ilan.IsverenId], invCulture) ?? "0" : "0";
+                var butceDegeri = Convert.ToString(ilan.Butce, invCulture) ?? "0";
+                var sureDegeri = Convert.ToString(ilan.Sure, invCulture) ?? "0";
+
+                var beceriListesi = (ilan.GerekliBeceriler ?? "")
+                    .Split(new[] { ',', ';' }, StringSplitOptions.RemoveEmptyEntries)
+                    .Select(b => b.Trim())
+                    .Where(b => !string.IsNullOrEmpty(b))
+                    .ToList();
+
+                var skillsNormalized = string.Join("|", beceriListesi.Select(b => b.ToLower(trCulture)));
+                var aramaMetni = $"{ilan.Baslik} {ilan.Aciklama} {ilan.GerekliBeceriler} {tamAd}".ToLower(trCulture);
+
+                <div class="col jb-col"
+                     data-order="@sira"
+                     data-search="@aramaMetni"
+                     data-skills="@skillsNormalized"
+                     data-budget="@butceDegeri"
+                     data-duration="@sureDegeri"
+                     data-rating="@puanDegeri"
+                     data-rated="@(puanVar ? "1" : "0")">
+
+                    <article class="jb-card">
+                        <!-- İşveren Bilgisi, Profil Linki & Puanı -->
+                        <div class="jb-employer-row">
+                            <div class="jb-employer-info">
+                                <span class="jb-avatar" style="background: @avatarBg;" aria-hidden="true">@basHarfler</span>
+                                <div class="jb-employer-meta">
+                                    <div class="jb-employer-label">İşveren</div>
+                                    <a asp-page="/Isverenler/Details" asp-route-id="@ilan.Isveren?.Id" class="jb-employer-link" title="@tamAd">
+                                        @ilan.Isveren?.Ad @ilan.Isveren?.Soyad
+                                    </a>
+                                </div>
+                            </div>
+
+                            @if (puanVar)
+                            {
+                                <span class="jb-rating-badge" title="İşveren ortalama puanı">
+                                    <svg width="12" height="12" viewBox="0 0 24 24" fill="#f59e0b" stroke="#d97706" stroke-width="1.5"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon></svg>
+                                    @Model.IsverenPuanlari[ilan.IsverenId].ToString("0.0")
+                                </span>
+                            }
+                            else
+                            {
+                                <span class="jb-new-badge">Yeni</span>
+                            }
+                        </div>
+
+                        <!-- İlan Başlığı -->
+                        <h2 class="jb-card-title" title="@ilan.Baslik">@ilan.Baslik</h2>
+
+                        <!-- Bütçe & Süre Rozetleri -->
+                        <div class="jb-metrics">
+                            <div class="jb-metric-pill jb-metric-budget">
+                                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" class="flex-shrink-0"><rect x="2" y="5" width="20" height="14" rx="2"></rect><line x1="2" y1="10" x2="22" y2="10"></line></svg>
+                                <div class="min-width-0">
+                                    <div class="jb-metric-label">Bütçe</div>
+                                    <div class="jb-metric-val">@ilan.Butce ₺</div>
+                                </div>
+                            </div>
+
+                            <div class="jb-metric-pill jb-metric-duration">
+                                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" class="flex-shrink-0"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline></svg>
+                                <div class="min-width-0">
+                                    <div class="jb-metric-label">Süre</div>
+                                    <div class="jb-metric-val">@ilan.Sure Gün</div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Açıklama -->
+                        <p class="jb-card-desc">@ilan.Aciklama</p>
+
+                        <!-- İstenen Beceriler -->
+                        <div class="jb-skills-box">
+                            <span class="jb-skills-label">İstenen Beceriler</span>
+                            @if (beceriListesi.Any())
+                            {
+                                <div class="jb-skill-list">
+                                    @foreach (var beceri in beceriListesi.Take(5))
+                                    {
+                                        <span class="jb-skill-pill">@beceri</span>
+                                    }
+                                    @if (beceriListesi.Count > 5)
+                                    {
+                                        <span class="jb-skill-more">+@(beceriListesi.Count - 5)</span>
+                                    }
+                                </div>
+                            }
+                            else
+                            {
+                                <span class="text-muted small">Belirtilmedi</span>
+                            }
+                        </div>
+
+                        <!-- Aksiyon Butonu (Rol Kontrollü) -->
+                        <div>
+                            @if (isEmployer)
+                            {
+                                <a asp-page="/Ilanlar/Details" asp-route-id="@ilan.Id" class="jb-btn-inspect">
+                                    İlanı İncele
+                                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><line x1="5" y1="12" x2="19" y2="12"></line><polyline points="12 5 19 12 12 19"></polyline></svg>
+                                </a>
+                            }
+                            else
+                            {
+                                <a asp-page="/Ilanlar/Details" asp-route-id="@ilan.Id" class="jb-btn-apply">
+                                    Hemen Başvur
+                                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><line x1="5" y1="12" x2="19" y2="12"></line><polyline points="12 5 19 12 12 19"></polyline></svg>
+                                </a>
+                            }
+                        </div>
+                    </article>
+                </div>
+
+                sira++;
+            }
+        </div>
+
+        <!-- Filtre Sonucu Boş Mesajı -->
+        <div id="jbNoMatch" class="jb-empty-card mt-2 d-none">
+            <div class="jb-empty-icon">
+                <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line><line x1="8" y1="11" x2="14" y2="11"></line></svg>
+            </div>
+            <h4 class="fw-bold text-dark mb-2">Aramanızla eşleşen ilan bulunamadı</h4>
+            <p class="text-muted mb-4">Farklı bir anahtar kelime deneyin veya seçili filtreleri temizleyin.</p>
+            <button type="button" id="jbNoMatchReset" class="jb-btn-inspect" style="width:auto; padding:0.65rem 1.4rem;">
+                Tüm İlanları Göster
+            </button>
+        </div>
+    }
+</div>
+
+@if (Model.Ilanlar.Any())
+{
+    <script>
+        document.addEventListener("DOMContentLoaded", function () {
+            const grid = document.getElementById("jbCardsGrid");
+            const searchInput = document.getElementById("jbSearchInput");
+            const clearSearchBtn = document.getElementById("jbClearSearch");
+            const sortSelect = document.getElementById("jbSortSelect");
+            const ratedToggle = document.getElementById("jbRatedToggle");
+            const skillChips = document.querySelectorAll(".jb-chip");
+            const visibleCountEl = document.getElementById("jbVisibleCount");
+            const resetAllBtn = document.getElementById("jbResetAll");
+            const noMatchEl = document.getElementById("jbNoMatch");
+            const noMatchResetBtn = document.getElementById("jbNoMatchReset");
+
+            if (!grid) return;
+
+            const cards = Array.from(grid.querySelectorAll(".jb-col"));
+            let activeSkill = "";
+            let ratedOnly = false;
+
+            function toNumber(val) {
+                if (!val) return 0;
+                const parsed = parseFloat(String(val).replace(",", "."));
+                return Number.isNaN(parsed) ? 0 : parsed;
+            }
+
+            function applyFiltersAndSort() {
+                const query = (searchInput?.value || "").trim().toLocaleLowerCase("tr");
+                const sortMode = sortSelect?.value || "default";
+
+                if (clearSearchBtn) {
+                    clearSearchBtn.classList.toggle("d-none", query.length === 0);
+                }
+
+                // Sıralama
+                const sorted = cards.slice().sort(function (a, b) {
+                    switch (sortMode) {
+                        case "budget-desc":
+                            return toNumber(b.dataset.budget) - toNumber(a.dataset.budget);
+                        case "budget-asc":
+                            return toNumber(a.dataset.budget) - toNumber(b.dataset.budget);
+                        case "duration-asc":
+                            return toNumber(a.dataset.duration) - toNumber(b.dataset.duration);
+                        case "rating-desc":
+                            return toNumber(b.dataset.rating) - toNumber(a.dataset.rating);
+                        default:
+                            return toNumber(a.dataset.order) - toNumber(b.dataset.order);
+                    }
+                });
+
+                let visibleCount = 0;
+
+                sorted.forEach(function (card) {
+                    const haystack = card.dataset.search || "";
+                    const skillsRaw = card.dataset.skills || "";
+                    const skillTokens = skillsRaw ? skillsRaw.split("|") : [];
+                    const isRated = card.dataset.rated === "1";
+
+                    const matchQuery = !query || haystack.includes(query);
+                    const matchSkill = !activeSkill || skillTokens.includes(activeSkill);
+                    const matchRated = !ratedOnly || isRated;
+
+                    const isVisible = matchQuery && matchSkill && matchRated;
+                    card.classList.toggle("d-none", !isVisible);
+                    if (isVisible) visibleCount++;
+
+                    grid.appendChild(card);
+                });
+
+                if (visibleCountEl) visibleCountEl.textContent = visibleCount;
+
+                const hasFilter = query.length > 0 || activeSkill !== "" || ratedOnly || sortMode !== "default";
+                if (resetAllBtn) resetAllBtn.classList.toggle("d-none", !hasFilter);
+                if (noMatchEl) noMatchEl.classList.toggle("d-none", visibleCount > 0);
+            }
+
+            function resetAll() {
+                if (searchInput) searchInput.value = "";
+                if (sortSelect) sortSelect.value = "default";
+                activeSkill = "";
+                ratedOnly = false;
+                if (ratedToggle) {
+                    ratedToggle.classList.remove("active");
+                    ratedToggle.setAttribute("aria-pressed", "false");
+                }
+                skillChips.forEach(function (chip) {
+                    chip.classList.toggle("active", chip.dataset.skill === "");
+                });
+                applyFiltersAndSort();
+            }
+
+            searchInput?.addEventListener("input", applyFiltersAndSort);
+            clearSearchBtn?.addEventListener("click", function () {
+                if (searchInput) {
+                    searchInput.value = "";
+                    searchInput.focus();
+                }
+                applyFiltersAndSort();
+            });
+            sortSelect?.addEventListener("change", applyFiltersAndSort);
+
+            ratedToggle?.addEventListener("click", function () {
+                ratedOnly = !ratedOnly;
+                ratedToggle.classList.toggle("active", ratedOnly);
+                ratedToggle.setAttribute("aria-pressed", ratedOnly ? "true" : "false");
+                applyFiltersAndSort();
+            });
+
+            skillChips.forEach(function (chip) {
+                chip.addEventListener("click", function () {
+                    activeSkill = chip.dataset.skill || "";
+                    skillChips.forEach(function (c) { c.classList.remove("active"); });
+                    chip.classList.add("active");
+                    applyFiltersAndSort();
+                });
+            });
+
+            resetAllBtn?.addEventListener("click", resetAll);
+            noMatchResetBtn?.addEventListener("click", resetAll);
+        });
+    </script>
+}

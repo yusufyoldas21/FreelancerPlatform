@@ -1,0 +1,1417 @@
+@page
+@model IsPlatformu.Pages.IstatistiklerModel
+@{
+    ViewData["Title"] = "Platform İstatistikleri";
+    var trCulture = new System.Globalization.CultureInfo("tr-TR");
+    var invCulture = System.Globalization.CultureInfo.InvariantCulture;
+
+    // 1. Beceri verilerini güvenli ve tür-bağımsız listeye al
+    var beceriOzet = new List<(string Ad, int Sayi)>();
+    if (Model.BeceriIstatistikleri != null)
+    {
+        foreach (var item in Model.BeceriIstatistikleri)
+        {
+            var ad = string.IsNullOrWhiteSpace(item.BeceriAdi) ? "Belirtilmemiş" : item.BeceriAdi.Trim();
+            var sayi = Convert.ToInt32(item.KullaniciSayisi);
+            beceriOzet.Add((ad, sayi));
+        }
+    }
+    beceriOzet = beceriOzet
+        .OrderByDescending(x => x.Sayi)
+        .ThenBy(x => x.Ad, StringComparer.Create(trCulture, false))
+        .ToList();
+
+    var beceriVar = beceriOzet.Any();
+    var beceriTuruSayisi = beceriOzet.Count;
+    var toplamBeceriKaydi = beceriOzet.Sum(x => x.Sayi);
+    var maxBeceriSayisi = beceriVar ? beceriOzet.Max(x => x.Sayi) : 0;
+    var enPopulerBeceri = beceriVar ? beceriOzet[0].Ad : "—";
+
+    // 2. İşveren verilerini güvenli ve tür-bağımsız listeye al
+    var isverenOzet = new List<(string Ad, int Ilan, decimal Butce)>();
+    if (Model.IsverenIstatistikleri != null)
+    {
+        foreach (var item in Model.IsverenIstatistikleri)
+        {
+            var ad = string.IsNullOrWhiteSpace(item.IsverenAdSoyad) ? "İsimsiz İşveren" : item.IsverenAdSoyad.Trim();
+            var ilan = Convert.ToInt32(item.IlanSayisi);
+            var butce = Convert.ToDecimal(item.ToplamButce);
+            isverenOzet.Add((ad, ilan, butce));
+        }
+    }
+    isverenOzet = isverenOzet
+        .OrderByDescending(x => x.Butce)
+        .ThenByDescending(x => x.Ilan)
+        .ThenBy(x => x.Ad, StringComparer.Create(trCulture, false))
+        .ToList();
+
+    var isverenVar = isverenOzet.Any();
+    var isverenSayisi = isverenOzet.Count;
+    var toplamIlanSayisi = isverenOzet.Sum(x => x.Ilan);
+    var toplamButce = isverenOzet.Sum(x => x.Butce);
+    var maxIsverenButce = isverenVar ? isverenOzet.Max(x => x.Butce) : 0m;
+    var ortalamaIlanButce = toplamIlanSayisi > 0 ? toplamButce / toplamIlanSayisi : 0m;
+
+    // 3. SVG Donut grafik dilimleri (İlk 5 beceri + Diğer)
+    var donutPalette = new[] { "#4f46e5", "#059669", "#0284c7", "#d97706", "#7c3aed", "#94a3b8" };
+    var donutData = new List<(string Ad, int Sayi, string Renk)>();
+    if (beceriVar && toplamBeceriKaydi > 0)
+    {
+        var ilkBes = beceriOzet.Take(5).ToList();
+        for (int i = 0; i < ilkBes.Count; i++)
+        {
+            donutData.Add((ilkBes[i].Ad, ilkBes[i].Sayi, donutPalette[i]));
+        }
+        var digerToplam = beceriOzet.Skip(5).Sum(x => x.Sayi);
+        if (digerToplam > 0)
+        {
+            donutData.Add(("Diğer Alanlar", digerToplam, donutPalette[5]));
+        }
+    }
+    double donutRadius = 64.0;
+    double donutCircumference = 2.0 * Math.PI * donutRadius;
+
+    // 4. İşveren bütçe çubuk grafiği (İlk 6 işveren)
+    var topIsverenler = isverenOzet.Take(6).ToList();
+
+    var avatarRenkleri = new[]
+    {
+        "linear-gradient(135deg, #4f46e5 0%, #7c3aed 100%)",
+        "linear-gradient(135deg, #047857 0%, #10b981 100%)",
+        "linear-gradient(135deg, #0284c7 0%, #38bdf8 100%)",
+        "linear-gradient(135deg, #d97706 0%, #f59e0b 100%)",
+        "linear-gradient(135deg, #be123c 0%, #f43f5e 100%)"
+    };
+}
+
+<style>
+    /* =========================================================
+       İş Platformu - İstatistikler Özel Stilleri (.st-* izole alan)
+       ========================================================= */
+    .st-wrapper {
+        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+        color: #0f172a;
+        padding-bottom: 2.5rem;
+    }
+
+    /* ---------------- Üst Hero Başlık ---------------- */
+    .st-hero {
+        position: relative;
+        overflow: hidden;
+        background: linear-gradient(135deg, #0f172a 0%, #1e1b4b 48%, #4338ca 100%);
+        color: #ffffff;
+        border-radius: 1.4rem;
+        padding: 2.35rem 2.25rem;
+        margin-bottom: 1.5rem;
+        box-shadow: 0 20px 44px rgba(30, 27, 75, 0.2);
+    }
+
+    .st-hero::before {
+        content: "";
+        position: absolute;
+        top: -110px;
+        right: -80px;
+        width: 340px;
+        height: 340px;
+        border-radius: 50%;
+        background: radial-gradient(circle, rgba(129, 140, 248, 0.35) 0%, rgba(129, 140, 248, 0) 70%);
+        pointer-events: none;
+    }
+
+    .st-hero::after {
+        content: "";
+        position: absolute;
+        bottom: -120px;
+        left: -60px;
+        width: 280px;
+        height: 280px;
+        border-radius: 50%;
+        background: radial-gradient(circle, rgba(16, 185, 129, 0.22) 0%, rgba(16, 185, 129, 0) 70%);
+        pointer-events: none;
+    }
+
+    .st-hero-inner {
+        position: relative;
+        z-index: 2;
+    }
+
+    .st-eyebrow {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.5rem;
+        background: rgba(255, 255, 255, 0.12);
+        border: 1px solid rgba(255, 255, 255, 0.22);
+        color: #e0e7ff;
+        font-size: 0.8rem;
+        font-weight: 700;
+        padding: 0.36rem 0.85rem;
+        border-radius: 999px;
+        margin-bottom: 0.9rem;
+    }
+
+    .st-pulse-dot {
+        width: 8px;
+        height: 8px;
+        border-radius: 50%;
+        background-color: #34d399;
+        animation: stPulse 2.2s ease-in-out infinite;
+    }
+
+    @@keyframes stPulse {
+        0%, 100% { box-shadow: 0 0 0 0 rgba(52, 211, 153, 0.55); }
+        50% { box-shadow: 0 0 0 6px rgba(52, 211, 153, 0); }
+    }
+
+    .st-hero-title {
+        font-size: clamp(1.7rem, 3.1vw, 2.4rem);
+        font-weight: 800;
+        letter-spacing: -0.03em;
+        color: #ffffff;
+        margin-bottom: 0.5rem;
+    }
+
+    .st-hero-subtitle {
+        color: #dbeafe;
+        font-size: 1rem;
+        line-height: 1.6;
+        max-width: 600px;
+        margin-bottom: 0;
+    }
+
+    .st-hero-actions {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.65rem;
+        justify-content: flex-end;
+    }
+
+    .st-btn-white {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.45rem;
+        background-color: #ffffff;
+        color: #1e1b4b;
+        font-weight: 700;
+        font-size: 0.88rem;
+        padding: 0.62rem 1.15rem;
+        border-radius: 0.75rem;
+        border: 1px solid #ffffff;
+        text-decoration: none;
+        cursor: pointer;
+        box-shadow: 0 8px 20px rgba(15, 23, 42, 0.18);
+        transition: transform 0.18s ease, background-color 0.18s ease;
+    }
+
+    .st-btn-white:hover {
+        color: #312e81;
+        background-color: #f8fafc;
+        transform: translateY(-2px);
+    }
+
+    .st-btn-glass {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.45rem;
+        background-color: rgba(255, 255, 255, 0.11);
+        color: #ffffff;
+        font-weight: 600;
+        font-size: 0.88rem;
+        padding: 0.62rem 1.1rem;
+        border-radius: 0.75rem;
+        border: 1px solid rgba(255, 255, 255, 0.25);
+        text-decoration: none;
+        cursor: pointer;
+        transition: transform 0.18s ease, background-color 0.18s ease;
+    }
+
+    .st-btn-glass:hover {
+        color: #ffffff;
+        background-color: rgba(255, 255, 255, 0.2);
+        transform: translateY(-2px);
+    }
+
+    /* ---------------- KPI Özet Kartları ---------------- */
+    .st-kpi-card {
+        background-color: #ffffff;
+        border: 1px solid #e2e8f0;
+        border-radius: 1.15rem;
+        padding: 1.25rem 1.3rem;
+        height: 100%;
+        display: flex;
+        align-items: flex-start;
+        gap: 0.95rem;
+        box-shadow: 0 4px 14px rgba(15, 23, 42, 0.03);
+        transition: transform 0.2s ease, box-shadow 0.2s ease, border-color 0.2s ease;
+    }
+
+    .st-kpi-card:hover {
+        transform: translateY(-3px);
+        border-color: #c7d2fe;
+        box-shadow: 0 14px 28px rgba(15, 23, 42, 0.07);
+    }
+
+    .st-kpi-icon {
+        width: 48px;
+        height: 48px;
+        border-radius: 0.9rem;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        flex-shrink: 0;
+    }
+
+    .st-bg-emerald { background-color: #ecfdf5; color: #059669; }
+    .st-bg-indigo { background-color: #eef2ff; color: #4f46e5; }
+    .st-bg-sky { background-color: #f0f9ff; color: #0284c7; }
+    .st-bg-amber { background-color: #fffbeb; color: #d97706; }
+
+    .st-kpi-body {
+        min-width: 0;
+        flex: 1;
+    }
+
+    .st-kpi-label {
+        font-size: 0.77rem;
+        font-weight: 700;
+        text-transform: uppercase;
+        letter-spacing: 0.04em;
+        color: #64748b;
+        margin-bottom: 0.25rem;
+    }
+
+    .st-kpi-value {
+        font-size: 1.48rem;
+        font-weight: 800;
+        color: #0f172a;
+        letter-spacing: -0.025em;
+        line-height: 1.15;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+
+    .st-kpi-sub {
+        font-size: 0.79rem;
+        color: #64748b;
+        margin-top: 0.3rem;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+
+    /* ---------------- Genel Panel Kartı ---------------- */
+    .st-panel {
+        background-color: #ffffff;
+        border: 1px solid #e2e8f0;
+        border-radius: 1.25rem;
+        box-shadow: 0 6px 20px rgba(15, 23, 42, 0.04);
+        overflow: hidden;
+        height: 100%;
+        display: flex;
+        flex-direction: column;
+    }
+
+    .st-panel-head {
+        padding: 1.25rem 1.4rem;
+        border-bottom: 1px solid #e2e8f0;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 0.75rem;
+        flex-wrap: wrap;
+    }
+
+    .st-head-indigo {
+        background: linear-gradient(135deg, #f8faff 0%, #eef2ff 100%);
+        border-top: 3.5px solid #4f46e5;
+    }
+
+    .st-head-emerald {
+        background: linear-gradient(135deg, #f4fdf9 0%, #ecfdf5 100%);
+        border-top: 3.5px solid #059669;
+    }
+
+    .st-head-neutral {
+        background-color: #f8fafc;
+    }
+
+    .st-panel-title-wrap {
+        display: flex;
+        align-items: center;
+        gap: 0.75rem;
+    }
+
+    .st-head-icon {
+        width: 40px;
+        height: 40px;
+        border-radius: 0.75rem;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        flex-shrink: 0;
+    }
+
+    .st-panel-title {
+        font-size: 1.05rem;
+        font-weight: 800;
+        color: #0f172a;
+        margin: 0;
+        line-height: 1.25;
+    }
+
+    .st-panel-desc {
+        font-size: 0.8rem;
+        color: #64748b;
+        margin: 0.1rem 0 0;
+    }
+
+    .st-count-pill {
+        font-size: 0.76rem;
+        font-weight: 700;
+        padding: 0.3rem 0.72rem;
+        border-radius: 999px;
+        white-space: nowrap;
+    }
+
+    .st-pill-indigo { background: #e0e7ff; color: #3730a3; }
+    .st-pill-emerald { background: #d1fae5; color: #065f46; }
+
+    /* ---------------- Grafik Bölümü ---------------- */
+    .st-chart-body {
+        padding: 1.4rem;
+        flex: 1;
+        display: flex;
+        align-items: center;
+    }
+
+    .st-donut-wrap {
+        display: flex;
+        align-items: center;
+        gap: 1.5rem;
+        width: 100%;
+        flex-wrap: wrap;
+        justify-content: center;
+    }
+
+    .st-donut-box {
+        position: relative;
+        width: 176px;
+        height: 176px;
+        flex-shrink: 0;
+    }
+
+    .st-donut-svg {
+        width: 176px;
+        height: 176px;
+        display: block;
+    }
+
+    .st-donut-slice {
+        cursor: pointer;
+        transition: stroke-width 0.2s ease, opacity 0.2s ease;
+    }
+
+    .st-donut-center {
+        position: absolute;
+        inset: 0;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        text-align: center;
+        padding: 1rem;
+        pointer-events: none;
+    }
+
+    .st-donut-center-val {
+        font-size: 1.5rem;
+        font-weight: 800;
+        color: #0f172a;
+        line-height: 1.1;
+    }
+
+    .st-donut-center-lbl {
+        font-size: 0.7rem;
+        font-weight: 700;
+        color: #64748b;
+        margin-top: 0.22rem;
+        max-width: 96px;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+
+    .st-legend {
+        flex: 1;
+        min-width: 185px;
+        display: flex;
+        flex-direction: column;
+        gap: 0.45rem;
+    }
+
+    .st-legend-item {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 0.6rem;
+        padding: 0.42rem 0.6rem;
+        border-radius: 0.6rem;
+        cursor: pointer;
+        transition: background-color 0.16s ease;
+        border: 1px solid transparent;
+    }
+
+    .st-legend-item:hover,
+    .st-legend-item.is-active {
+        background-color: #f1f5f9;
+        border-color: #e2e8f0;
+    }
+
+    .st-legend-dot {
+        width: 10px;
+        height: 10px;
+        border-radius: 50%;
+        flex-shrink: 0;
+    }
+
+    .st-legend-name {
+        font-size: 0.85rem;
+        font-weight: 600;
+        color: #334155;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+
+    .st-legend-meta {
+        font-size: 0.8rem;
+        font-weight: 700;
+        color: #0f172a;
+        white-space: nowrap;
+    }
+
+    /* Yatay Bütçe Çubuk Grafiği */
+    .st-bar-list {
+        width: 100%;
+        display: flex;
+        flex-direction: column;
+        gap: 0.9rem;
+    }
+
+    .st-bar-row {
+        display: flex;
+        flex-direction: column;
+        gap: 0.3rem;
+    }
+
+    .st-bar-meta {
+        display: flex;
+        align-items: baseline;
+        justify-content: space-between;
+        gap: 0.75rem;
+    }
+
+    .st-bar-name {
+        font-size: 0.86rem;
+        font-weight: 700;
+        color: #1e293b;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+
+    .st-bar-val {
+        font-size: 0.84rem;
+        font-weight: 800;
+        color: #047857;
+        white-space: nowrap;
+    }
+
+    .st-bar-track {
+        height: 10px;
+        background-color: #f1f5f9;
+        border-radius: 999px;
+        overflow: hidden;
+    }
+
+    .st-bar-fill {
+        height: 100%;
+        border-radius: 999px;
+        background: linear-gradient(90deg, #059669 0%, #34d399 100%);
+        animation: stGrow 0.65s ease-out;
+    }
+
+    .st-bar-fill-indigo {
+        background: linear-gradient(90deg, #4f46e5 0%, #818cf8 100%);
+    }
+
+    @@keyframes stGrow {
+        from { width: 0; }
+    }
+
+    /* ---------------- Tablo Araç Çubuğu ---------------- */
+    .st-toolbar {
+        padding: 0.85rem 1.25rem;
+        background-color: #fafbfc;
+        border-bottom: 1px solid #f1f5f9;
+        display: flex;
+        gap: 0.6rem;
+        align-items: center;
+        flex-wrap: wrap;
+    }
+
+    .st-input-wrap {
+        position: relative;
+        flex: 1;
+        min-width: 170px;
+    }
+
+    .st-input-icon {
+        position: absolute;
+        left: 0.75rem;
+        top: 50%;
+        transform: translateY(-50%);
+        color: #94a3b8;
+        pointer-events: none;
+    }
+
+    .st-input {
+        width: 100%;
+        padding: 0.48rem 0.75rem 0.48rem 2.2rem;
+        border: 1px solid #cbd5e1;
+        border-radius: 0.65rem;
+        font-size: 0.85rem;
+        background-color: #ffffff;
+        color: #0f172a;
+        transition: border-color 0.16s ease, box-shadow 0.16s ease;
+    }
+
+    .st-input:focus {
+        outline: none;
+        border-color: #4f46e5;
+        box-shadow: 0 0 0 0.18rem rgba(79, 70, 229, 0.14);
+    }
+
+    .st-select {
+        border: 1px solid #cbd5e1;
+        border-radius: 0.65rem;
+        padding: 0.48rem 0.75rem;
+        font-size: 0.84rem;
+        font-weight: 600;
+        color: #334155;
+        background-color: #ffffff;
+        cursor: pointer;
+    }
+
+    .st-select:focus {
+        outline: none;
+        border-color: #4f46e5;
+        box-shadow: 0 0 0 0.18rem rgba(79, 70, 229, 0.14);
+    }
+
+    /* ---------------- Tablolar ---------------- */
+    .st-table-wrap {
+        flex: 1;
+        overflow-x: auto;
+    }
+
+    .st-table {
+        width: 100%;
+        border-collapse: collapse;
+        margin: 0;
+    }
+
+    .st-table thead th {
+        font-size: 0.72rem;
+        font-weight: 700;
+        text-transform: uppercase;
+        letter-spacing: 0.05em;
+        color: #64748b;
+        background-color: #f8fafc;
+        border-bottom: 1px solid #e2e8f0;
+        padding: 0.8rem 1.2rem;
+        white-space: nowrap;
+    }
+
+    .st-table tbody td {
+        padding: 0.9rem 1.2rem;
+        border-bottom: 1px solid #f1f5f9;
+        vertical-align: middle;
+        font-size: 0.9rem;
+    }
+
+    .st-table tbody tr:last-child td {
+        border-bottom: none;
+    }
+
+    .st-table tbody tr {
+        transition: background-color 0.15s ease;
+    }
+
+    .st-table tbody tr:hover {
+        background-color: #f8fafc;
+    }
+
+    .st-table tfoot td {
+        padding: 0.9rem 1.2rem;
+        background-color: #f8fafc;
+        border-top: 1px solid #e2e8f0;
+        font-weight: 700;
+        font-size: 0.88rem;
+        color: #0f172a;
+    }
+
+    .st-rank {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        width: 26px;
+        height: 26px;
+        border-radius: 0.55rem;
+        font-size: 0.75rem;
+        font-weight: 800;
+        background-color: #f1f5f9;
+        color: #475569;
+        flex-shrink: 0;
+    }
+
+    .st-rank-1 { background-color: #fef3c7; color: #b45309; border: 1px solid #fde68a; }
+    .st-rank-2 { background-color: #e2e8f0; color: #334155; border: 1px solid #cbd5e1; }
+    .st-rank-3 { background-color: #ffedd5; color: #c2410c; border: 1px solid #fed7aa; }
+
+    .st-avatar {
+        width: 34px;
+        height: 34px;
+        border-radius: 0.65rem;
+        color: #ffffff;
+        font-size: 0.76rem;
+        font-weight: 800;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        flex-shrink: 0;
+        box-shadow: 0 3px 8px rgba(15, 23, 42, 0.14);
+    }
+
+    .st-mini-track {
+        height: 6px;
+        background-color: #e2e8f0;
+        border-radius: 999px;
+        overflow: hidden;
+        margin-top: 0.35rem;
+        min-width: 90px;
+    }
+
+    .st-mini-fill-indigo {
+        height: 100%;
+        border-radius: 999px;
+        background: linear-gradient(90deg, #4f46e5 0%, #818cf8 100%);
+    }
+
+    .st-mini-fill-emerald {
+        height: 100%;
+        border-radius: 999px;
+        background: linear-gradient(90deg, #059669 0%, #34d399 100%);
+    }
+
+    .st-num-badge {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        min-width: 36px;
+        padding: 0.28rem 0.68rem;
+        border-radius: 999px;
+        font-size: 0.8rem;
+        font-weight: 800;
+    }
+
+    .st-num-indigo { background-color: #eef2ff; color: #3730a3; border: 1px solid #e0e7ff; }
+    .st-num-slate { background-color: #f1f5f9; color: #334155; border: 1px solid #e2e8f0; }
+
+    .st-budget-val {
+        font-weight: 800;
+        color: #047857;
+        font-size: 0.94rem;
+        white-space: nowrap;
+    }
+
+    .st-budget-avg {
+        font-size: 0.74rem;
+        color: #64748b;
+        white-space: nowrap;
+    }
+
+    /* ---------------- Boş Durum ---------------- */
+    .st-empty {
+        text-align: center;
+        padding: 3rem 1.5rem;
+        color: #64748b;
+    }
+
+    .st-empty-icon {
+        width: 54px;
+        height: 54px;
+        border-radius: 1rem;
+        background-color: #f1f5f9;
+        color: #64748b;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        margin-bottom: 0.85rem;
+    }
+
+    @@media (max-width: 991.98px) {
+        .st-hero {
+            padding: 1.9rem 1.5rem;
+        }
+        .st-hero-actions {
+            justify-content: flex-start;
+        }
+    }
+
+    @@media (max-width: 575.98px) {
+        .st-hero {
+            padding: 1.6rem 1.2rem;
+            border-radius: 1.1rem;
+        }
+        .st-table thead th,
+        .st-table tbody td,
+        .st-table tfoot td {
+            padding: 0.75rem 0.85rem;
+        }
+    }
+
+    @@media (prefers-reduced-motion: reduce) {
+        .st-pulse-dot,
+        .st-bar-fill,
+        .st-kpi-card,
+        .st-btn-white,
+        .st-btn-glass {
+            animation: none !important;
+            transition: none !important;
+        }
+    }
+
+    /* ---------------- Yazdırma / PDF Rapor Görünümü ---------------- */
+    @@media print {
+        .st-toolbar,
+        .st-hero-actions,
+        .st-pulse-dot {
+            display: none !important;
+        }
+        .st-hero {
+            background: #1e1b4b !important;
+            -webkit-print-color-adjust: exact;
+            print-color-adjust: exact;
+            box-shadow: none !important;
+        }
+        .st-panel,
+        .st-kpi-card {
+            box-shadow: none !important;
+            break-inside: avoid;
+        }
+    }
+</style>
+
+<div class="st-wrapper">
+
+    <!-- ==================== 1. HERO BAŞLIK ==================== -->
+    <section class="st-hero">
+        <div class="st-hero-inner">
+            <div class="row align-items-center g-3">
+                <div class="col-lg-7">
+                    <div class="st-eyebrow">
+                        <span class="st-pulse-dot"></span>
+                        Canlı Analitik &amp; Raporlama
+                    </div>
+                    <h1 class="st-hero-title">Sistem İstatistikleri ve Raporlar</h1>
+                    <p class="st-hero-subtitle">
+                        Platformdaki güncel freelancer yetenek dağılımını ve işveren bütçe raporlarını
+                        tek ekranda karşılaştırın ve analiz edin.
+                    </p>
+                </div>
+                <div class="col-lg-5">
+                    <div class="st-hero-actions">
+                        <a asp-page="/IsPanosu" class="st-btn-white">
+                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7"></rect><rect x="14" y="3" width="7" height="7"></rect><rect x="14" y="14" width="7" height="7"></rect><rect x="3" y="14" width="7" height="7"></rect></svg>
+                            İş Panosu
+                        </a>
+                       
+                        <button type="button" onclick="window.print()" class="st-btn-glass" title="Raporu yazdır veya PDF kaydet">
+                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 6 2 18 2 18 9"></polyline><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"></path><rect x="6" y="14" width="12" height="8"></rect></svg>
+                            Yazdır
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- ==================== 2. KPI ÖZET KARTLARI ==================== -->
+    <section class="row g-3 mb-4">
+        <div class="col-sm-6 col-xl-3">
+            <div class="st-kpi-card">
+                <div class="st-kpi-icon st-bg-emerald">
+                    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="5" width="20" height="14" rx="2"></rect><line x1="2" y1="10" x2="22" y2="10"></line></svg>
+                </div>
+                <div class="st-kpi-body">
+                    <div class="st-kpi-label">Toplam Bütçe</div>
+                    <div class="st-kpi-value" title="@toplamButce.ToString("C")">@toplamButce.ToString("C")</div>
+                    <div class="st-kpi-sub">İlan ort.: @ortalamaIlanButce.ToString("C")</div>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-sm-6 col-xl-3">
+            <div class="st-kpi-card">
+                <div class="st-kpi-icon st-bg-indigo">
+                    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="7" width="20" height="14" rx="2" ry="2"></rect><path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"></path></svg>
+                </div>
+                <div class="st-kpi-body">
+                    <div class="st-kpi-label">Toplam İlan</div>
+                    <div class="st-kpi-value">@toplamIlanSayisi</div>
+                    <div class="st-kpi-sub">@isverenSayisi işveren tarafından</div>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-sm-6 col-xl-3">
+            <div class="st-kpi-card">
+                <div class="st-kpi-icon st-bg-sky">
+                    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z"></path><line x1="7" y1="7" x2="7.01" y2="7"></line></svg>
+                </div>
+                <div class="st-kpi-body">
+                    <div class="st-kpi-label">Uzmanlık Alanı</div>
+                    <div class="st-kpi-value">@beceriTuruSayisi</div>
+                    <div class="st-kpi-sub" title="@enPopulerBeceri">En yoğun: @enPopulerBeceri</div>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-sm-6 col-xl-3">
+            <div class="st-kpi-card">
+                <div class="st-kpi-icon st-bg-amber">
+                    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path><circle cx="9" cy="7" r="4"></circle><path d="M23 21v-2a4 4 0 0 0-3-3.87"></path><path d="M16 3.13a4 4 0 0 1 0 7.75"></path></svg>
+                </div>
+                <div class="st-kpi-body">
+                    <div class="st-kpi-label">Beceri Kaydı</div>
+                    <div class="st-kpi-value">@toplamBeceriKaydi</div>
+                    <div class="st-kpi-sub">Toplam yetenek eşleşmesi</div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- ==================== 3. GÖRSEL GRAFİKLER (SAF SVG/CSS) ==================== -->
+    @if (beceriVar || isverenVar)
+    {
+        <section class="row g-4 mb-4">
+            <!-- Sol Grafik: Yetenek Dağılım Halkası -->
+            <div class="col-lg-6">
+                <div class="st-panel">
+                    <div class="st-panel-head st-head-neutral">
+                        <div class="st-panel-title-wrap">
+                            <span class="st-head-icon st-bg-indigo">
+                                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21.21 15.89A10 10 0 1 1 8 2.83"></path><path d="M22 12A10 10 0 0 0 12 2v10z"></path></svg>
+                            </span>
+                            <div>
+                                <h2 class="st-panel-title">Yetenek Dağılım Grafiği</h2>
+                                <p class="st-panel-desc">İlk 5 uzmanlık alanının oransal payı</p>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="st-chart-body">
+                        @if (donutData.Any())
+                        {
+                            <div class="st-donut-wrap">
+                                <div class="st-donut-box">
+                                    <svg viewBox="0 0 168 168" class="st-donut-svg" role="img" aria-label="Yetenek dağılım grafiği">
+                                        <circle cx="84" cy="84" r="64" fill="none" stroke="#f1f5f9" stroke-width="22"></circle>
+                                        @{
+                                            double accumulated = 0.0;
+                                            for (int i = 0; i < donutData.Count; i++)
+                                            {
+                                                var slice = donutData[i];
+                                                var ratio = toplamBeceriKaydi > 0 ? (double)slice.Sayi / toplamBeceriKaydi : 0.0;
+                                                var dash = ratio * donutCircumference;
+                                                var pct = ratio * 100.0;
+                                                var dashStr = dash.ToString("0.###", invCulture);
+                                                var circStr = donutCircumference.ToString("0.###", invCulture);
+                                                var offsetStr = (-accumulated).ToString("0.###", invCulture);
+                                                <circle cx="84" cy="84" r="64"
+                                                        fill="none"
+                                                        stroke="@slice.Renk"
+                                                        stroke-width="22"
+                                                        stroke-dasharray="@dashStr @circStr"
+                                                        stroke-dashoffset="@offsetStr"
+                                                        transform="rotate(-90 84 84)"
+                                                        class="st-donut-slice"
+                                                        data-idx="@i"
+                                                        data-label="@slice.Ad"
+                                                        data-val="@slice.Sayi"
+                                                        data-pct="@pct.ToString("0.0", trCulture)"></circle>
+                                                accumulated += dash;
+                                            }
+                                        }
+                                    </svg>
+                                    <div class="st-donut-center">
+                                        <div id="stDonutVal" class="st-donut-center-val">@toplamBeceriKaydi</div>
+                                        <div id="stDonutLbl" class="st-donut-center-lbl">Toplam Kayıt</div>
+                                    </div>
+                                </div>
+
+                                <div class="st-legend">
+                                    @for (int i = 0; i < donutData.Count; i++)
+                                    {
+                                        var slice = donutData[i];
+                                        var pct = toplamBeceriKaydi > 0 ? ((double)slice.Sayi / toplamBeceriKaydi) * 100.0 : 0.0;
+                                        <div class="st-legend-item"
+                                             data-idx="@i"
+                                             data-label="@slice.Ad"
+                                             data-val="@slice.Sayi"
+                                             data-pct="@pct.ToString("0.0", trCulture)">
+                                            <div class="d-flex align-items-center gap-2 min-width-0">
+                                                <span class="st-legend-dot" style="background-color: @slice.Renk;"></span>
+                                                <span class="st-legend-name" title="@slice.Ad">@slice.Ad</span>
+                                            </div>
+                                            <span class="st-legend-meta">@slice.Sayi <span class="text-muted fw-normal">(%@pct.ToString("0.0", trCulture))</span></span>
+                                        </div>
+                                    }
+                                </div>
+                            </div>
+                        }
+                        else
+                        {
+                            <div class="st-empty w-100 py-3">
+                                <p class="mb-0">Grafik oluşturmak için henüz beceri verisi bulunmuyor.</p>
+                            </div>
+                        }
+                    </div>
+                </div>
+            </div>
+
+            <!-- Sağ Grafik: İşveren Bütçe Karşılaştırma Çubukları -->
+            <div class="col-lg-6">
+                <div class="st-panel">
+                    <div class="st-panel-head st-head-neutral">
+                        <div class="st-panel-title-wrap">
+                            <span class="st-head-icon st-bg-emerald">
+                                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="20" x2="18" y2="10"></line><line x1="12" y1="20" x2="12" y2="4"></line><line x1="6" y1="20" x2="6" y2="14"></line></svg>
+                            </span>
+                            <div>
+                                <h2 class="st-panel-title">En Yüksek Bütçeli İşverenler</h2>
+                                <p class="st-panel-desc">Toplam bütçe bazında ilk @(topIsverenler.Count > 0 ? topIsverenler.Count : 6) işveren</p>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="st-chart-body">
+                        @if (topIsverenler.Any())
+                        {
+                            <div class="st-bar-list">
+                                @foreach (var isv in topIsverenler)
+                                {
+                                    var barWidth = maxIsverenButce > 0 ? (double)(isv.Butce / maxIsverenButce) * 100.0 : 0.0;
+                                    var pay = toplamButce > 0 ? (double)(isv.Butce / toplamButce) * 100.0 : 0.0;
+                                    var widthStr = barWidth.ToString("0.0", invCulture);
+                                    <div class="st-bar-row">
+                                        <div class="st-bar-meta">
+                                            <span class="st-bar-name" title="@isv.Ad">
+                                                @isv.Ad
+                                                <span class="text-muted fw-normal small">(@isv.Ilan ilan)</span>
+                                            </span>
+                                            <span class="st-bar-val">
+                                                @isv.Butce.ToString("C")
+                                                <span class="text-muted fw-normal small">· %@pay.ToString("0.0", trCulture)</span>
+                                            </span>
+                                        </div>
+                                        <div class="st-bar-track">
+                                            <div class="st-bar-fill" style="width: @widthStr%;"></div>
+                                        </div>
+                                    </div>
+                                }
+                            </div>
+                        }
+                        else
+                        {
+                            <div class="st-empty w-100 py-3">
+                                <p class="mb-0">Grafik oluşturmak için henüz işveren bütçe verisi bulunmuyor.</p>
+                            </div>
+                        }
+                    </div>
+                </div>
+            </div>
+        </section>
+    }
+
+    <!-- ==================== 4. DETAYLI RAPOR TABLOLARI ==================== -->
+    <section class="row g-4">
+        <!-- Becerilere Göre Freelancer Dağılımı (1. Tablo) -->
+        <div class="col-lg-6">
+            <div class="st-panel">
+                <div class="st-panel-head st-head-indigo">
+                    <div class="st-panel-title-wrap">
+                        <span class="st-head-icon st-bg-indigo">
+                            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><line x1="8" y1="6" x2="21" y2="6"></line><line x1="8" y1="12" x2="21" y2="12"></line><line x1="8" y1="18" x2="21" y2="18"></line><line x1="3" y1="6" x2="3.01" y2="6"></line><line x1="3" y1="12" x2="3.01" y2="12"></line><line x1="3" y1="18" x2="3.01" y2="18"></line></svg>
+                        </span>
+                        <div>
+                            <h2 class="st-panel-title">Yetenek Dağılım Raporu</h2>
+                            <p class="st-panel-desc">Becerilere göre freelancer sayısı ve oranı</p>
+                        </div>
+                    </div>
+                    <span class="st-count-pill st-pill-indigo"><span id="stSkillCount">@beceriTuruSayisi</span> Alan</span>
+                </div>
+
+                @if (beceriVar)
+                {
+                    <div class="st-toolbar">
+                        <div class="st-input-wrap">
+                            <span class="st-input-icon">
+                                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
+                            </span>
+                            <input type="text" id="stSkillSearch" class="st-input" placeholder="Beceri ara..." autocomplete="off" />
+                        </div>
+                        <select id="stSkillSort" class="st-select" aria-label="Beceri sıralama">
+                            <option value="count-desc">En Yoğun</option>
+                            <option value="count-asc">En Az</option>
+                            <option value="name-asc">İsim (A-Z)</option>
+                        </select>
+                    </div>
+                }
+
+                <div class="st-table-wrap">
+                    <table class="st-table">
+                        <thead>
+                            <tr>
+                                <th>Uzmanlık Alanı (Beceri)</th>
+                                <th class="text-center">Oran</th>
+                                <th class="text-end">Freelancer Sayısı</th>
+                            </tr>
+                        </thead>
+                        <tbody id="stSkillBody">
+                            @if (beceriVar)
+                            {
+                                var skillRank = 1;
+                                foreach (var item in beceriOzet)
+                                {
+                                    var rankClass = skillRank == 1 ? "st-rank-1" : skillRank == 2 ? "st-rank-2" : skillRank == 3 ? "st-rank-3" : "";
+                                    var barPct = maxBeceriSayisi > 0 ? ((double)item.Sayi / maxBeceriSayisi) * 100.0 : 0.0;
+                                    var sharePct = toplamBeceriKaydi > 0 ? ((double)item.Sayi / toplamBeceriKaydi) * 100.0 : 0.0;
+
+                                    <tr data-name="@item.Ad.ToLower(trCulture)"
+                                        data-count="@item.Sayi">
+                                        <td>
+                                            <div class="d-flex align-items-center gap-2">
+                                                <span class="st-rank @rankClass">@skillRank</span>
+                                                <div class="flex-grow-1 min-width-0">
+                                                    <div class="fw-semibold text-dark">@item.Ad</div>
+                                                    <div class="st-mini-track">
+                                                        <div class="st-mini-fill-indigo" style="width: @barPct.ToString("0.0", invCulture)%;"></div>
+                                                    </div>
+                                                </div>
+                                            </div>
+                                        </td>
+                                        <td class="text-center text-muted small fw-semibold">
+                                            %@sharePct.ToString("0.0", trCulture)
+                                        </td>
+                                        <td class="text-end">
+                                            <span class="st-num-badge st-num-indigo">@item.Sayi</span>
+                                        </td>
+                                    </tr>
+                                    skillRank++;
+                                }
+                            }
+                            else
+                            {
+                                <tr>
+                                    <td colspan="3" class="p-0">
+                                        <div class="st-empty">
+                                            <div class="st-empty-icon">
+                                                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="20" x2="18" y2="10"></line><line x1="12" y1="20" x2="12" y2="4"></line><line x1="6" y1="20" x2="6" y2="14"></line></svg>
+                                            </div>
+                                            <div class="fw-semibold text-dark mb-1">Henüz veri bulunmuyor.</div>
+                                            <div class="small">Freelancer profillerine beceri eklendiğinde rapor otomatik oluşur.</div>
+                                        </div>
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                        @if (beceriVar)
+                        {
+                            <tbody id="stSkillNoMatch" class="d-none">
+                                <tr>
+                                    <td colspan="3" class="text-center text-muted py-4">
+                                        Aramanızla eşleşen uzmanlık alanı bulunamadı.
+                                    </td>
+                                </tr>
+                            </tbody>
+                            <tfoot>
+                                <tr>
+                                    <td>Toplam (@beceriTuruSayisi uzmanlık alanı)</td>
+                                    <td class="text-center">%100</td>
+                                    <td class="text-end">@toplamBeceriKaydi</td>
+                                </tr>
+                            </tfoot>
+                        }
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        <!-- İşveren Performans Raporu (2. Tablo) -->
+        <div class="col-lg-6">
+            <div class="st-panel">
+                <div class="st-panel-head st-head-emerald">
+                    <div class="st-panel-title-wrap">
+                        <span class="st-head-icon st-bg-emerald">
+                            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="7" width="20" height="14" rx="2" ry="2"></rect><path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"></path></svg>
+                        </span>
+                        <div>
+                            <h2 class="st-panel-title">İşveren Bütçe Raporu</h2>
+                            <p class="st-panel-desc">İlan adedi, ortalama ve toplam bütçe özeti</p>
+                        </div>
+                    </div>
+                    <span class="st-count-pill st-pill-emerald"><span id="stEmployerCount">@isverenSayisi</span> İşveren</span>
+                </div>
+
+                @if (isverenVar)
+                {
+                    <div class="st-toolbar">
+                        <div class="st-input-wrap">
+                            <span class="st-input-icon">
+                                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
+                            </span>
+                            <input type="text" id="stEmployerSearch" class="st-input" placeholder="İşveren ara..." autocomplete="off" />
+                        </div>
+                        <select id="stEmployerSort" class="st-select" aria-label="İşveren sıralama">
+                            <option value="budget-desc">Bütçe (Yüksek → Düşük)</option>
+                            <option value="budget-asc">Bütçe (Düşük → Yüksek)</option>
+                            <option value="jobs-desc">İlan Sayısı</option>
+                            <option value="name-asc">İsim (A-Z)</option>
+                        </select>
+                    </div>
+                }
+
+                <div class="st-table-wrap">
+                    <table class="st-table">
+                        <thead>
+                            <tr>
+                                <th>İşveren</th>
+                                <th class="text-center">İlan Sayısı</th>
+                                <th class="text-end">Toplam Bütçe</th>
+                            </tr>
+                        </thead>
+                        <tbody id="stEmployerBody">
+                            @if (isverenVar)
+                            {
+                                var empIdx = 0;
+                                foreach (var item in isverenOzet)
+                                {
+                                    var parcalar = item.Ad.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+                                    var basHarfler = parcalar.Length >= 2
+                                        ? parcalar[0].Substring(0, 1) + parcalar[parcalar.Length - 1].Substring(0, 1)
+                                        : parcalar.Length == 1
+                                            ? parcalar[0].Substring(0, Math.Min(2, parcalar[0].Length))
+                                            : "İV";
+                                    basHarfler = basHarfler.ToUpper(trCulture);
+
+                                    var avatarBg = avatarRenkleri[empIdx % avatarRenkleri.Length];
+                                    var barPct = maxIsverenButce > 0 ? (double)(item.Butce / maxIsverenButce) * 100.0 : 0.0;
+                                    var payPct = toplamButce > 0 ? (double)(item.Butce / toplamButce) * 100.0 : 0.0;
+                                    var ortButce = item.Ilan > 0 ? item.Butce / item.Ilan : 0m;
+
+                                    <tr data-name="@item.Ad.ToLower(trCulture)"
+                                        data-jobs="@item.Ilan"
+                                        data-budget="@item.Butce.ToString("0.00", invCulture)">
+                                        <td>
+                                            <div class="d-flex align-items-center gap-2">
+                                                <span class="st-avatar" style="background: @avatarBg;" aria-hidden="true">@basHarfler</span>
+                                                <div class="flex-grow-1 min-width-0">
+                                                    <div class="fw-semibold text-dark text-truncate" title="@item.Ad">@item.Ad</div>
+                                                    <div class="st-mini-track">
+                                                        <div class="st-mini-fill-emerald" style="width: @barPct.ToString("0.0", invCulture)%;"></div>
+                                                    </div>
+                                                </div>
+                                            </div>
+                                        </td>
+                                        <td class="text-center">
+                                            <span class="st-num-badge st-num-slate">@item.Ilan</span>
+                                        </td>
+                                        <td class="text-end">
+                                            <div class="st-budget-val">@item.Butce.ToString("C")</div>
+                                            <div class="st-budget-avg">Ort: @ortButce.ToString("C") · %@payPct.ToString("0.0", trCulture)</div>
+                                        </td>
+                                    </tr>
+                                    empIdx++;
+                                }
+                            }
+                            else
+                            {
+                                <tr>
+                                    <td colspan="3" class="p-0">
+                                        <div class="st-empty">
+                                            <div class="st-empty-icon">
+                                                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="7" width="20" height="14" rx="2" ry="2"></rect><path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"></path></svg>
+                                            </div>
+                                            <div class="fw-semibold text-dark mb-1">Henüz veri bulunmuyor.</div>
+                                            <div class="small">İşverenler ilan yayınladıkça bütçe dağılımı burada listelenir.</div>
+                                        </div>
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                        @if (isverenVar)
+                        {
+                            <tbody id="stEmployerNoMatch" class="d-none">
+                                <tr>
+                                    <td colspan="3" class="text-center text-muted py-4">
+                                        Aramanızla eşleşen işveren bulunamadı.
+                                    </td>
+                                </tr>
+                            </tbody>
+                            <tfoot>
+                                <tr>
+                                    <td>Genel Toplam (@isverenSayisi işveren)</td>
+                                    <td class="text-center">@toplamIlanSayisi</td>
+                                    <td class="text-end text-success">@toplamButce.ToString("C")</td>
+                                </tr>
+                            </tfoot>
+                        }
+                    </table>
+                </div>
+            </div>
+        </div>
+    </section>
+
+</div>
+
+@if (beceriVar || isverenVar)
+{
+    <script>
+        document.addEventListener("DOMContentLoaded", function () {
+            // 1. Donut grafik & lejant etkileşimi
+            const donutVal = document.getElementById("stDonutVal");
+            const donutLbl = document.getElementById("stDonutLbl");
+            const slices = document.querySelectorAll(".st-donut-slice");
+            const legends = document.querySelectorAll(".st-legend-item");
+
+            if (donutVal && donutLbl && slices.length > 0) {
+                const defaultVal = donutVal.textContent;
+                const defaultLbl = donutLbl.textContent;
+
+                function activateSlice(idx, label, val, pct) {
+                    donutVal.textContent = val;
+                    donutLbl.textContent = label + " (%" + pct + ")";
+                    slices.forEach(function (s) {
+                        const match = s.dataset.idx === idx;
+                        s.style.opacity = match ? "1" : "0.45";
+                        s.setAttribute("stroke-width", match ? "26" : "22");
+                    });
+                    legends.forEach(function (l) {
+                        l.classList.toggle("is-active", l.dataset.idx === idx);
+                    });
+                }
+
+                function resetDonut() {
+                    donutVal.textContent = defaultVal;
+                    donutLbl.textContent = defaultLbl;
+                    slices.forEach(function (s) {
+                        s.style.opacity = "1";
+                        s.setAttribute("stroke-width", "22");
+                    });
+                    legends.forEach(function (l) {
+                        l.classList.remove("is-active");
+                    });
+                }
+
+                slices.forEach(function (el) {
+                    el.addEventListener("mouseenter", function () {
+                        activateSlice(el.dataset.idx, el.dataset.label, el.dataset.val, el.dataset.pct);
+                    });
+                    el.addEventListener("mouseleave", resetDonut);
+                });
+
+                legends.forEach(function (el) {
+                    el.addEventListener("mouseenter", function () {
+                        activateSlice(el.dataset.idx, el.dataset.label, el.dataset.val, el.dataset.pct);
+                    });
+                    el.addEventListener("mouseleave", resetDonut);
+                });
+            }
+
+            // 2. Yetenek Tablosu Arama & Sıralama
+            const skillBody = document.getElementById("stSkillBody");
+            const skillSearch = document.getElementById("stSkillSearch");
+            const skillSort = document.getElementById("stSkillSort");
+            const skillCountEl = document.getElementById("stSkillCount");
+            const skillNoMatch = document.getElementById("stSkillNoMatch");
+
+            if (skillBody && skillSearch && skillSort) {
+                const skillRows = Array.from(skillBody.querySelectorAll("tr[data-name]"));
+
+                function updateSkills() {
+                    const q = skillSearch.value.trim().toLocaleLowerCase("tr");
+                    const mode = skillSort.value;
+
+                    const sorted = skillRows.slice().sort(function (a, b) {
+                        if (mode === "count-asc") return Number(a.dataset.count) - Number(b.dataset.count);
+                        if (mode === "name-asc") return a.dataset.name.localeCompare(b.dataset.name, "tr");
+                        return Number(b.dataset.count) - Number(a.dataset.count);
+                    });
+
+                    let visible = 0;
+                    sorted.forEach(function (row) {
+                        const match = !q || row.dataset.name.includes(q);
+                        row.classList.toggle("d-none", !match);
+                        if (match) visible++;
+                        skillBody.appendChild(row);
+                    });
+
+                    if (skillCountEl) skillCountEl.textContent = visible;
+                    if (skillNoMatch) skillNoMatch.classList.toggle("d-none", visible > 0);
+                }
+
+                skillSearch.addEventListener("input", updateSkills);
+                skillSort.addEventListener("change", updateSkills);
+            }
+
+            // 3. İşveren Tablosu Arama & Sıralama
+            const empBody = document.getElementById("stEmployerBody");
+            const empSearch = document.getElementById("stEmployerSearch");
+            const empSort = document.getElementById("stEmployerSort");
+            const empCountEl = document.getElementById("stEmployerCount");
+            const empNoMatch = document.getElementById("stEmployerNoMatch");
+
+            if (empBody && empSearch && empSort) {
+                const empRows = Array.from(empBody.querySelectorAll("tr[data-name]"));
+
+                function updateEmployers() {
+                    const q = empSearch.value.trim().toLocaleLowerCase("tr");
+                    const mode = empSort.value;
+
+                    const sorted = empRows.slice().sort(function (a, b) {
+                        if (mode === "budget-asc") return parseFloat(a.dataset.budget) - parseFloat(b.dataset.budget);
+                        if (mode === "jobs-desc") return Number(b.dataset.jobs) - Number(a.dataset.jobs);
+                        if (mode === "name-asc") return a.dataset.name.localeCompare(b.dataset.name, "tr");
+                        return parseFloat(b.dataset.budget) - parseFloat(a.dataset.budget);
+                    });
+
+                    let visible = 0;
+                    sorted.forEach(function (row) {
+                        const match = !q || row.dataset.name.includes(q);
+                        row.classList.toggle("d-none", !match);
+                        if (match) visible++;
+                        empBody.appendChild(row);
+                    });
+
+                    if (empCountEl) empCountEl.textContent = visible;
+                    if (empNoMatch) empNoMatch.classList.toggle("d-none", visible > 0);
+                }
+
+                empSearch.addEventListener("input", updateEmployers);
+                empSort.addEventListener("change", updateEmployers);
+            }
+        });
+    </script>
+}
