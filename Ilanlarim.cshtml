@@ -1,0 +1,1154 @@
+@page
+@model IsPlatformu.Pages_Ilanlar.IlanlarimModel
+@{
+    ViewData["Title"] = "İlanlarım";
+    var trCulture = new System.Globalization.CultureInfo("tr-TR");
+    var invCulture = System.Globalization.CultureInfo.InvariantCulture;
+
+    var hasIlanlar = Model.Ilanlar != null && Model.Ilanlar.Any();
+    var toplamIlan = 0;
+    decimal toplamButce = 0m;
+    double toplamSure = 0;
+    var sureKayitSayisi = 0;
+    double enKisaSure = double.MaxValue;
+    double enUzunSure = 0;
+
+    var beceriSayaclari = new Dictionary<string, (string Ad, int Sayi)>(StringComparer.Create(trCulture, true));
+
+    if (hasIlanlar)
+    {
+        foreach (var item in Model.Ilanlar!)
+        {
+            toplamIlan++;
+
+            decimal bVal = 0m;
+            decimal.TryParse(Convert.ToString(item.Butce, invCulture), System.Globalization.NumberStyles.Any, invCulture, out bVal);
+            toplamButce += bVal;
+
+            double sVal = 0;
+            if (double.TryParse(Convert.ToString(item.Sure, invCulture), System.Globalization.NumberStyles.Any, invCulture, out sVal) && sVal > 0)
+            {
+                toplamSure += sVal;
+                sureKayitSayisi++;
+                if (sVal < enKisaSure) enKisaSure = sVal;
+                if (sVal > enUzunSure) enUzunSure = sVal;
+            }
+
+            var parcalar = (item.GerekliBeceriler ?? "")
+                .Split(new[] { ',', ';' }, StringSplitOptions.RemoveEmptyEntries)
+                .Select(b => b.Trim())
+                .Where(b => !string.IsNullOrEmpty(b))
+                .Distinct(StringComparer.Create(trCulture, true));
+
+            foreach (var b in parcalar)
+            {
+                if (beceriSayaclari.TryGetValue(b, out var mevcut))
+                {
+                    beceriSayaclari[b] = (mevcut.Ad, mevcut.Sayi + 1);
+                }
+                else
+                {
+                    beceriSayaclari[b] = (b, 1);
+                }
+            }
+        }
+    }
+
+    var ortButce = toplamIlan > 0 ? Math.Round(toplamButce / toplamIlan) : 0m;
+    var toplamButceFmt = toplamButce % 1 == 0
+        ? toplamButce.ToString("N0", trCulture)
+        : toplamButce.ToString("N2", trCulture);
+    var ortButceFmt = ortButce.ToString("N0", trCulture);
+
+    var ortSureFmt = sureKayitSayisi > 0 ? (toplamSure / sureKayitSayisi).ToString("0.#", trCulture) : "—";
+    var minSureFmt = sureKayitSayisi > 0 ? enKisaSure.ToString("0.#", trCulture) : "—";
+    var maxSureFmt = sureKayitSayisi > 0 ? enUzunSure.ToString("0.#", trCulture) : "—";
+
+    var siraliBeceriler = beceriSayaclari.Values
+        .OrderByDescending(x => x.Sayi)
+        .ThenBy(x => x.Ad, StringComparer.Create(trCulture, false))
+        .Select(x => x.Ad)
+        .ToList();
+
+    var beceriSayisi = siraliBeceriler.Count;
+    var enPopulerBeceri = siraliBeceriler.FirstOrDefault() ?? "—";
+    var oneCikanBeceriler = siraliBeceriler.Take(7).ToList();
+}
+
+<style>
+    /* =========================================================
+       İş Platformu - İlanlarım Özel Stilleri (.im-* izole alan)
+       ========================================================= */
+    .im-wrapper {
+        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+        color: #0f172a;
+        padding-bottom: 2.5rem;
+    }
+
+    .im-min-0 {
+        min-width: 0;
+    }
+
+    /* ---------------- Üst Hero Başlık ---------------- */
+    .im-hero {
+        position: relative;
+        overflow: hidden;
+        background: linear-gradient(135deg, #0f172a 0%, #1e1b4b 48%, #4338ca 100%);
+        color: #ffffff;
+        border-radius: 1.4rem;
+        padding: 2.35rem 2.25rem;
+        margin-bottom: 1.5rem;
+        box-shadow: 0 20px 44px rgba(30, 27, 75, 0.2);
+    }
+
+    .im-hero::before {
+        content: "";
+        position: absolute;
+        top: -110px;
+        right: -80px;
+        width: 340px;
+        height: 340px;
+        border-radius: 50%;
+        background: radial-gradient(circle, rgba(129, 140, 248, 0.35) 0%, rgba(129, 140, 248, 0) 70%);
+        pointer-events: none;
+    }
+
+    .im-hero::after {
+        content: "";
+        position: absolute;
+        bottom: -120px;
+        left: -60px;
+        width: 280px;
+        height: 280px;
+        border-radius: 50%;
+        background: radial-gradient(circle, rgba(16, 185, 129, 0.22) 0%, rgba(16, 185, 129, 0) 70%);
+        pointer-events: none;
+    }
+
+    .im-hero-inner {
+        position: relative;
+        z-index: 2;
+    }
+
+    .im-eyebrow {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.5rem;
+        background: rgba(255, 255, 255, 0.12);
+        border: 1px solid rgba(255, 255, 255, 0.22);
+        color: #e0e7ff;
+        font-size: 0.8rem;
+        font-weight: 700;
+        padding: 0.36rem 0.85rem;
+        border-radius: 999px;
+        margin-bottom: 0.9rem;
+    }
+
+    .im-pulse-dot {
+        width: 8px;
+        height: 8px;
+        border-radius: 50%;
+        background-color: #34d399;
+        animation: imPulse 2.2s ease-in-out infinite;
+    }
+
+    @@keyframes imPulse {
+        0%, 100% { box-shadow: 0 0 0 0 rgba(52, 211, 153, 0.55); }
+        50% { box-shadow: 0 0 0 6px rgba(52, 211, 153, 0); }
+    }
+
+    .im-hero-title {
+        font-size: clamp(1.7rem, 3.1vw, 2.4rem);
+        font-weight: 800;
+        letter-spacing: -0.03em;
+        color: #ffffff;
+        margin-bottom: 0.5rem;
+    }
+
+    .im-hero-subtitle {
+        color: #dbeafe;
+        font-size: 1rem;
+        line-height: 1.6;
+        max-width: 590px;
+        margin-bottom: 0;
+    }
+
+    .im-hero-actions {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.65rem;
+        justify-content: flex-end;
+    }
+
+    .im-btn-white {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 0.45rem;
+        background-color: #ffffff;
+        color: #1e1b4b;
+        font-weight: 700;
+        font-size: 0.92rem;
+        padding: 0.72rem 1.35rem;
+        border-radius: 0.8rem;
+        border: 1px solid #ffffff;
+        text-decoration: none;
+        box-shadow: 0 10px 24px rgba(15, 23, 42, 0.2);
+        transition: transform 0.18s ease, background-color 0.18s ease;
+    }
+
+    .im-btn-white:hover {
+        color: #312e81;
+        background-color: #f8fafc;
+        transform: translateY(-2px);
+    }
+
+    .im-btn-glass {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 0.45rem;
+        background-color: rgba(255, 255, 255, 0.11);
+        color: #ffffff;
+        font-weight: 600;
+        font-size: 0.9rem;
+        padding: 0.72rem 1.15rem;
+        border-radius: 0.8rem;
+        border: 1px solid rgba(255, 255, 255, 0.25);
+        text-decoration: none;
+        transition: transform 0.18s ease, background-color 0.18s ease;
+    }
+
+    .im-btn-glass:hover {
+        color: #ffffff;
+        background-color: rgba(255, 255, 255, 0.2);
+        transform: translateY(-2px);
+    }
+
+    /* ---------------- KPI Özet Kartları ---------------- */
+    .im-kpi-card {
+        background-color: #ffffff;
+        border: 1px solid #e2e8f0;
+        border-radius: 1.15rem;
+        padding: 1.2rem 1.25rem;
+        height: 100%;
+        display: flex;
+        align-items: flex-start;
+        gap: 0.9rem;
+        box-shadow: 0 4px 14px rgba(15, 23, 42, 0.03);
+        transition: transform 0.2s ease, box-shadow 0.2s ease, border-color 0.2s ease;
+    }
+
+    .im-kpi-card:hover {
+        transform: translateY(-3px);
+        border-color: #c7d2fe;
+        box-shadow: 0 14px 28px rgba(15, 23, 42, 0.07);
+    }
+
+    .im-kpi-icon {
+        width: 46px;
+        height: 46px;
+        border-radius: 0.85rem;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        flex-shrink: 0;
+    }
+
+    .im-bg-indigo { background-color: #eef2ff; color: #4f46e5; }
+    .im-bg-emerald { background-color: #ecfdf5; color: #059669; }
+    .im-bg-sky { background-color: #f0f9ff; color: #0284c7; }
+    .im-bg-amber { background-color: #fffbeb; color: #d97706; }
+
+    .im-kpi-label {
+        font-size: 0.75rem;
+        font-weight: 700;
+        text-transform: uppercase;
+        letter-spacing: 0.04em;
+        color: #64748b;
+        margin-bottom: 0.22rem;
+    }
+
+    .im-kpi-value {
+        font-size: 1.48rem;
+        font-weight: 800;
+        color: #0f172a;
+        letter-spacing: -0.025em;
+        line-height: 1.12;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+
+    .im-kpi-sub {
+        font-size: 0.78rem;
+        color: #64748b;
+        margin-top: 0.28rem;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+
+    /* ---------------- Arama & Filtre Çubuğu ---------------- */
+    .im-toolbar {
+        background-color: #ffffff;
+        border: 1px solid #e2e8f0;
+        border-radius: 1.2rem;
+        padding: 1.15rem 1.25rem;
+        margin-bottom: 1rem;
+        box-shadow: 0 6px 20px rgba(15, 23, 42, 0.04);
+    }
+
+    .im-search-wrap {
+        position: relative;
+    }
+
+    .im-search-icon {
+        position: absolute;
+        left: 0.9rem;
+        top: 50%;
+        transform: translateY(-50%);
+        color: #64748b;
+        pointer-events: none;
+    }
+
+    .im-search-input {
+        width: 100%;
+        padding: 0.64rem 2.4rem 0.64rem 2.5rem;
+        border: 1px solid #cbd5e1;
+        border-radius: 0.75rem;
+        font-size: 0.91rem;
+        color: #0f172a;
+        background-color: #f8fafc;
+        transition: all 0.16s ease;
+    }
+
+    .im-search-input:focus {
+        outline: none;
+        border-color: #4f46e5;
+        background-color: #ffffff;
+        box-shadow: 0 0 0 0.2rem rgba(79, 70, 229, 0.14);
+    }
+
+    .im-search-clear {
+        position: absolute;
+        right: 0.6rem;
+        top: 50%;
+        transform: translateY(-50%);
+        border: none;
+        background: #e2e8f0;
+        color: #475569;
+        width: 22px;
+        height: 22px;
+        border-radius: 50%;
+        font-size: 0.85rem;
+        line-height: 1;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        cursor: pointer;
+    }
+
+    .im-search-clear:hover {
+        background: #cbd5e1;
+        color: #0f172a;
+    }
+
+    .im-select {
+        border: 1px solid #cbd5e1;
+        border-radius: 0.75rem;
+        padding: 0.64rem 0.9rem;
+        font-size: 0.9rem;
+        color: #0f172a;
+        background-color: #f8fafc;
+        font-weight: 500;
+        width: 100%;
+        cursor: pointer;
+    }
+
+    .im-select:focus {
+        outline: none;
+        border-color: #4f46e5;
+        background-color: #ffffff;
+        box-shadow: 0 0 0 0.2rem rgba(79, 70, 229, 0.14);
+    }
+
+    .im-chips-row {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 0.42rem;
+        margin-top: 0.9rem;
+        padding-top: 0.9rem;
+        border-top: 1px solid #f1f5f9;
+    }
+
+    .im-chip {
+        border: 1px solid #e2e8f0;
+        background-color: #f8fafc;
+        color: #475569;
+        font-size: 0.79rem;
+        font-weight: 600;
+        padding: 0.32rem 0.78rem;
+        border-radius: 999px;
+        cursor: pointer;
+        transition: all 0.16s ease;
+    }
+
+    .im-chip:hover {
+        border-color: #a5b4fc;
+        background-color: #eef2ff;
+        color: #3730a3;
+    }
+
+    .im-chip.active {
+        background-color: #4f46e5;
+        border-color: #4f46e5;
+        color: #ffffff;
+        box-shadow: 0 4px 10px rgba(79, 70, 229, 0.24);
+    }
+
+    .im-result-meta {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        flex-wrap: wrap;
+        gap: 0.5rem;
+        margin-bottom: 1rem;
+        padding: 0 0.2rem;
+    }
+
+    .im-reset-link {
+        background: none;
+        border: none;
+        padding: 0;
+        font-size: 0.84rem;
+        font-weight: 700;
+        color: #4f46e5;
+        cursor: pointer;
+        text-decoration: underline;
+    }
+
+    /* ---------------- İlan Yönetim Kartları ---------------- */
+    .im-card {
+        background-color: #ffffff;
+        border: 1px solid #e2e8f0;
+        border-left: 5px solid #4f46e5;
+        border-radius: 1.2rem;
+        padding: 1.45rem 1.55rem;
+        box-shadow: 0 4px 16px rgba(15, 23, 42, 0.035);
+        transition: transform 0.2s ease, box-shadow 0.2s ease, border-color 0.2s ease;
+    }
+
+    .im-card:hover {
+        transform: translateY(-2px);
+        border-color: #c7d2fe;
+        border-left-color: #4338ca;
+        box-shadow: 0 14px 30px rgba(15, 23, 42, 0.075);
+    }
+
+    .im-meta-row {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 0.45rem;
+        margin-bottom: 0.55rem;
+    }
+
+    .im-id-badge {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.3rem;
+        background-color: #f1f5f9;
+        color: #475569;
+        border: 1px solid #e2e8f0;
+        font-size: 0.72rem;
+        font-weight: 700;
+        padding: 0.2rem 0.58rem;
+        border-radius: 999px;
+    }
+
+    .im-daily-badge {
+        display: inline-flex;
+        align-items: center;
+        background-color: #eef2ff;
+        color: #3730a3;
+        border: 1px solid #e0e7ff;
+        font-size: 0.72rem;
+        font-weight: 700;
+        padding: 0.2rem 0.58rem;
+        border-radius: 999px;
+    }
+
+    .im-card-title {
+        font-size: 1.18rem;
+        font-weight: 800;
+        letter-spacing: -0.02em;
+        line-height: 1.32;
+        margin-bottom: 0.8rem;
+    }
+
+    .im-card-title a {
+        color: #0f172a;
+        text-decoration: none;
+        transition: color 0.16s ease;
+    }
+
+    .im-card-title a:hover {
+        color: #4f46e5;
+    }
+
+    .im-metrics {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.55rem;
+        margin-bottom: 0.9rem;
+    }
+
+    .im-metric-pill {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.42rem;
+        padding: 0.38rem 0.78rem;
+        border-radius: 0.7rem;
+        font-size: 0.86rem;
+        font-weight: 700;
+        border: 1px solid transparent;
+    }
+
+    .im-metric-budget {
+        background-color: #ecfdf5;
+        border-color: #a7f3d0;
+        color: #065f46;
+    }
+
+    .im-metric-duration {
+        background-color: #f0f9ff;
+        border-color: #bae6fd;
+        color: #075985;
+    }
+
+    .im-skills {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.35rem;
+    }
+
+    .im-skill-pill {
+        display: inline-block;
+        font-size: 0.75rem;
+        font-weight: 600;
+        color: #3730a3;
+        background-color: #eef2ff;
+        border: 1px solid #e0e7ff;
+        border-radius: 999px;
+        padding: 0.22rem 0.62rem;
+    }
+
+    .im-skill-more {
+        font-size: 0.73rem;
+        font-weight: 700;
+        color: #64748b;
+        background-color: #f1f5f9;
+        border: 1px solid #e2e8f0;
+        border-radius: 999px;
+        padding: 0.22rem 0.55rem;
+    }
+
+    /* ---------------- Bölüm Ayırıcıları ---------------- */
+    .im-divider-col {
+        border-top: 1px solid #f1f5f9;
+        padding-top: 1rem;
+    }
+
+    @@media (min-width: 992px) {
+        .im-divider-col {
+            border-top: none;
+            padding-top: 0;
+            border-left: 1px solid #f1f5f9;
+            padding-left: 1.35rem;
+        }
+    }
+
+    /* ---------------- Başvuru Değerlendirme Kutusu ---------------- */
+    .im-review-panel {
+        background: linear-gradient(135deg, #fffdf5 0%, #fffbeb 100%);
+        border: 1px solid #fde68a;
+        border-radius: 1rem;
+        padding: 1rem 1.1rem;
+        text-align: center;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        height: 100%;
+    }
+
+    .im-review-label {
+        font-size: 0.72rem;
+        font-weight: 800;
+        text-transform: uppercase;
+        letter-spacing: 0.05em;
+        color: #b45309;
+        margin-bottom: 0.2rem;
+    }
+
+    .im-review-desc {
+        font-size: 0.8rem;
+        color: #78350f;
+        margin-bottom: 0.78rem;
+    }
+
+    .im-btn-review {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 0.45rem;
+        width: 100%;
+        background-color: #f59e0b;
+        color: #451a03;
+        border: 1px solid #f59e0b;
+        border-radius: 0.75rem;
+        padding: 0.62rem 1rem;
+        font-size: 0.88rem;
+        font-weight: 800;
+        text-decoration: none;
+        box-shadow: 0 5px 14px rgba(245, 158, 11, 0.28);
+        transition: all 0.18s ease;
+    }
+
+    .im-btn-review:hover {
+        background-color: #d97706;
+        border-color: #d97706;
+        color: #ffffff;
+        transform: translateY(-1px);
+        box-shadow: 0 8px 18px rgba(217, 119, 6, 0.3);
+    }
+
+    /* ---------------- Aksiyon Butonları ---------------- */
+    .im-action-stack {
+        display: flex;
+        flex-direction: column;
+        gap: 0.5rem;
+        justify-content: center;
+        height: 100%;
+    }
+
+    .im-btn-view,
+    .im-btn-edit,
+    .im-btn-delete {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 0.42rem;
+        width: 100%;
+        padding: 0.52rem 0.9rem;
+        border-radius: 0.72rem;
+        font-size: 0.84rem;
+        font-weight: 700;
+        text-decoration: none;
+        transition: all 0.16s ease;
+    }
+
+    .im-btn-view {
+        background-color: #f8fafc;
+        color: #334155;
+        border: 1px solid #cbd5e1;
+    }
+
+    .im-btn-view:hover {
+        background-color: #f1f5f9;
+        color: #0f172a;
+        border-color: #94a3b8;
+    }
+
+    .im-btn-edit {
+        background-color: #eef2ff;
+        color: #4338ca;
+        border: 1px solid #c7d2fe;
+    }
+
+    .im-btn-edit:hover {
+        background-color: #4f46e5;
+        border-color: #4f46e5;
+        color: #ffffff;
+    }
+
+    .im-btn-delete {
+        background-color: #fff1f2;
+        color: #be123c;
+        border: 1px solid #fecdd3;
+    }
+
+    .im-btn-delete:hover {
+        background-color: #e11d48;
+        border-color: #e11d48;
+        color: #ffffff;
+    }
+
+    /* ---------------- Boş Durum ---------------- */
+    .im-empty-card {
+        background-color: #ffffff;
+        border: 1px dashed #cbd5e1;
+        border-radius: 1.35rem;
+        padding: 3.5rem 1.75rem;
+        text-align: center;
+        box-shadow: 0 6px 20px rgba(15, 23, 42, 0.03);
+    }
+
+    .im-empty-icon {
+        width: 68px;
+        height: 68px;
+        border-radius: 1.15rem;
+        background-color: #eef2ff;
+        color: #4f46e5;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        margin-bottom: 1.15rem;
+    }
+
+    .im-btn-primary {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 0.45rem;
+        background-color: #4f46e5;
+        color: #ffffff;
+        font-weight: 700;
+        font-size: 0.92rem;
+        padding: 0.72rem 1.5rem;
+        border-radius: 0.8rem;
+        border: 1px solid #4f46e5;
+        text-decoration: none;
+        cursor: pointer;
+        box-shadow: 0 6px 16px rgba(79, 70, 229, 0.24);
+        transition: all 0.18s ease;
+    }
+
+    .im-btn-primary:hover {
+        background-color: #4338ca;
+        color: #ffffff;
+        transform: translateY(-2px);
+    }
+
+    @@media (max-width: 991.98px) {
+        .im-hero {
+            padding: 1.9rem 1.5rem;
+        }
+        .im-hero-actions {
+            justify-content: flex-start;
+        }
+    }
+
+    @@media (max-width: 575.98px) {
+        .im-hero {
+            padding: 1.6rem 1.2rem;
+            border-radius: 1.1rem;
+        }
+        .im-card {
+            padding: 1.2rem;
+        }
+        .im-kpi-value {
+            font-size: 1.28rem;
+        }
+    }
+
+    @@media (prefers-reduced-motion: reduce) {
+        .im-pulse-dot,
+        .im-card,
+        .im-kpi-card,
+        .im-btn-white,
+        .im-btn-glass,
+        .im-btn-review,
+        .im-btn-primary {
+            animation: none !important;
+            transition: none !important;
+        }
+    }
+</style>
+
+<div class="im-wrapper">
+
+    <!-- ==================== 1. HERO BAŞLIK ==================== -->
+    <section class="im-hero">
+        <div class="im-hero-inner">
+            <div class="row align-items-center g-3">
+                <div class="col-lg-7">
+                    <div class="im-eyebrow">
+                        <span class="im-pulse-dot"></span>
+                        İşveren Yönetim Paneli
+                    </div>
+                    <h1 class="im-hero-title">İlanlarım</h1>
+                    <p class="im-hero-subtitle">
+                        Yayınladığınız ilanları düzenleyin, bütçe ve süre detaylarını takip edin ve
+                        gelen başvuruları tek ekrandan değerlendirin.
+                    </p>
+                </div>
+                <div class="col-lg-5">
+                    <div class="im-hero-actions">
+                        <a asp-page="/IsPanosu" class="im-btn-glass">
+                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7"></rect><rect x="14" y="3" width="7" height="7"></rect><rect x="14" y="14" width="7" height="7"></rect><rect x="3" y="14" width="7" height="7"></rect></svg>
+                            İş Panosu
+                        </a>
+                        <a asp-page="./Create" class="im-btn-white">
+                            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
+                            Yeni İlan Ver
+                        </a>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    @if (!hasIlanlar)
+    {
+        <!-- ==================== BOŞ DURUM ==================== -->
+        <div class="im-empty-card mt-4">
+            <div class="im-empty-icon">
+                <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="12" y1="18" x2="12" y2="12"></line><line x1="9" y1="15" x2="15" y2="15"></line></svg>
+            </div>
+            <h3 class="fw-bold text-dark mb-2">Henüz hiç ilan yayınlamadınız.</h3>
+            <p class="text-muted mb-4">İhtiyacınız olan yetenekleri bulmak için hemen ilk iş ilanınızı oluşturun.</p>
+            <a asp-page="./Create" class="im-btn-primary">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
+                İlan Oluştur
+            </a>
+        </div>
+    }
+    else
+    {
+        <!-- ==================== 2. KPI ÖZET KARTLARI ==================== -->
+        <section class="row g-3 mb-4">
+            <div class="col-6 col-xl-3">
+                <div class="im-kpi-card">
+                    <div class="im-kpi-icon im-bg-indigo">
+                        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"></path></svg>
+                    </div>
+                    <div class="im-min-0 flex-grow-1">
+                        <div class="im-kpi-label">Toplam İlan</div>
+                        <div class="im-kpi-value">@toplamIlan</div>
+                        <div class="im-kpi-sub">Yayınlanan proje ilanı</div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="col-6 col-xl-3">
+                <div class="im-kpi-card">
+                    <div class="im-kpi-icon im-bg-emerald">
+                        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="5" width="20" height="14" rx="2"></rect><line x1="2" y1="10" x2="22" y2="10"></line></svg>
+                    </div>
+                    <div class="im-min-0 flex-grow-1">
+                        <div class="im-kpi-label">Toplam Bütçe</div>
+                        <div class="im-kpi-value" title="@toplamButceFmt ₺">@toplamButceFmt ₺</div>
+                        <div class="im-kpi-sub">İlan ort.: @ortButceFmt ₺</div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="col-6 col-xl-3">
+                <div class="im-kpi-card">
+                    <div class="im-kpi-icon im-bg-sky">
+                        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline></svg>
+                    </div>
+                    <div class="im-min-0 flex-grow-1">
+                        <div class="im-kpi-label">Ortalama Süre</div>
+                        <div class="im-kpi-value">@(sureKayitSayisi > 0 ? $"{ortSureFmt} Gün" : "—")</div>
+                        <div class="im-kpi-sub">@(sureKayitSayisi > 0 ? $"Aralık: {minSureFmt} – {maxSureFmt} Gün" : "Süre girilmedi")</div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="col-6 col-xl-3">
+                <div class="im-kpi-card">
+                    <div class="im-kpi-icon im-bg-amber">
+                        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z"></path><line x1="7" y1="7" x2="7.01" y2="7"></line></svg>
+                    </div>
+                    <div class="im-min-0 flex-grow-1">
+                        <div class="im-kpi-label">Farklı Beceri</div>
+                        <div class="im-kpi-value">@beceriSayisi</div>
+                        <div class="im-kpi-sub" title="@enPopulerBeceri">En sık: @enPopulerBeceri</div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- ==================== 3. ARAMA, FİLTRE & SIRALAMA ==================== -->
+        <section class="im-toolbar" aria-label="İlanlarım arama ve filtreleme">
+            <div class="row g-2 align-items-center">
+                <div class="col-md-8">
+                    <div class="im-search-wrap">
+                        <span class="im-search-icon">
+                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
+                        </span>
+                        <input type="text" id="imSearchInput" class="im-search-input"
+                               placeholder="İlan başlığı veya istenen beceri ara..."
+                               autocomplete="off" />
+                        <button type="button" id="imClearSearch" class="im-search-clear d-none" aria-label="Aramayı temizle">&times;</button>
+                    </div>
+                </div>
+                <div class="col-md-4">
+                    <select id="imSortSelect" class="im-select" aria-label="İlan sıralama">
+                        <option value="default">Sıralama: Varsayılan</option>
+                        <option value="budget-desc">Bütçe: En Yüksekten Düşüğe</option>
+                        <option value="budget-asc">Bütçe: En Düşükten Yükseğe</option>
+                        <option value="duration-asc">Süre: En Kısa</option>
+                        <option value="duration-desc">Süre: En Uzun</option>
+                        <option value="title-asc">Başlık: A - Z</option>
+                    </select>
+                </div>
+            </div>
+
+            @if (oneCikanBeceriler.Any())
+            {
+                <div class="im-chips-row" role="group" aria-label="Beceriye göre filtrele">
+                    <span class="small fw-bold text-muted me-1">Beceriler:</span>
+                    <button type="button" class="im-chip active" data-skill="">Tümü</button>
+                    @foreach (var beceri in oneCikanBeceriler)
+                    {
+                        <button type="button" class="im-chip" data-skill="@beceri.ToLower(trCulture)">@beceri</button>
+                    }
+                </div>
+            }
+        </section>
+
+        <div class="im-result-meta">
+            <span class="small text-secondary fw-semibold">
+                <strong id="imVisibleCount" class="text-dark">@toplamIlan</strong> ilan listeleniyor
+            </span>
+            <button type="button" id="imResetAll" class="im-reset-link d-none">Filtreleri Temizle</button>
+        </div>
+
+        <!-- ==================== 4. İLAN KARTLARI LİSTESİ ==================== -->
+        <div id="imCardsList" class="d-flex flex-column gap-3 mb-4">
+            @{
+                var sira = 0;
+            }
+            @foreach (var item in Model.Ilanlar!)
+            {
+                decimal butceSayi = 0m;
+                decimal.TryParse(Convert.ToString(item.Butce, invCulture), System.Globalization.NumberStyles.Any, invCulture, out butceSayi);
+                var butceFmt = butceSayi % 1 == 0
+                    ? butceSayi.ToString("N0", trCulture)
+                    : butceSayi.ToString("N2", trCulture);
+
+                double sureSayi = 0;
+                double.TryParse(Convert.ToString(item.Sure, invCulture), System.Globalization.NumberStyles.Any, invCulture, out sureSayi);
+                var gunlukOrt = sureSayi > 0 && butceSayi > 0 ? Math.Round(butceSayi / (decimal)sureSayi) : 0m;
+
+                var beceriListesi = (item.GerekliBeceriler ?? "")
+                    .Split(new[] { ',', ';' }, StringSplitOptions.RemoveEmptyEntries)
+                    .Select(b => b.Trim())
+                    .Where(b => !string.IsNullOrEmpty(b))
+                    .ToList();
+
+                var skillsNormalized = string.Join("|", beceriListesi.Select(b => b.ToLower(trCulture)));
+                var aramaMetni = $"{item.Baslik} {item.GerekliBeceriler}".ToLower(trCulture);
+
+                <div class="im-item"
+                     data-order="@sira"
+                     data-budget="@butceSayi.ToString("0.00", invCulture)"
+                     data-duration="@sureSayi.ToString("0.##", invCulture)"
+                     data-title="@((item.Baslik ?? "").ToLower(trCulture))"
+                     data-skills="@skillsNormalized"
+                     data-search="@aramaMetni">
+
+                    <article class="im-card">
+                        <div class="row g-3 align-items-stretch">
+                            <!-- İlan Detayları -->
+                            <div class="col-lg-5 im-min-0 d-flex flex-column justify-content-center">
+                                <div class="im-meta-row">
+                                    <span class="im-id-badge">İlan #@item.Id</span>
+                                    @if (gunlukOrt > 0)
+                                    {
+                                        <span class="im-daily-badge">~@gunlukOrt.ToString("N0", trCulture) ₺ / gün</span>
+                                    }
+                                </div>
+
+                                <h2 class="im-card-title">
+                                    <a asp-page="./Details" asp-route-id="@item.Id" title="@item.Baslik">
+                                        @item.Baslik
+                                    </a>
+                                </h2>
+
+                                <div class="im-metrics">
+                                    <span class="im-metric-pill im-metric-budget">
+                                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="5" width="20" height="14" rx="2"></rect><line x1="2" y1="10" x2="22" y2="10"></line></svg>
+                                        Bütçe: @butceFmt ₺
+                                    </span>
+                                    <span class="im-metric-pill im-metric-duration">
+                                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline></svg>
+                                        Süre: @item.Sure Gün
+                                    </span>
+                                </div>
+
+                                <div class="im-skills">
+                                    @if (beceriListesi.Any())
+                                    {
+                                        foreach (var beceri in beceriListesi.Take(5))
+                                        {
+                                            <span class="im-skill-pill">@beceri</span>
+                                        }
+                                        if (beceriListesi.Count > 5)
+                                        {
+                                            <span class="im-skill-more">+@(beceriListesi.Count - 5)</span>
+                                        }
+                                    }
+                                    else
+                                    {
+                                        <span class="text-muted small">Beceri etiketi belirtilmedi</span>
+                                    }
+                                </div>
+                            </div>
+
+                            <!-- Başvurular (Teklifler) -->
+                            <div class="col-lg-4 im-divider-col">
+                                <div class="im-review-panel">
+                                    <div class="im-review-label">Başvurular (Teklifler)</div>
+                                    <div class="im-review-desc">Gelen teklifleri inceleyin ve en uygun adayı seçin.</div>
+                                    <a asp-page="/Teklifler/Index" class="im-btn-review">
+                                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="22 12 16 12 14 15 10 15 8 12 2 12"></polyline><path d="M5.45 5.11L2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"></path></svg>
+                                        Başvuruları Değerlendir
+                                    </a>
+                                </div>
+                            </div>
+
+                            <!-- Aksiyon Butonları (İncele / Düzenle / Sil) -->
+                            <div class="col-lg-3 im-divider-col">
+                                <div class="im-action-stack">
+                                    <a asp-page="./Details" asp-route-id="@item.Id" class="im-btn-view">
+                                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path><circle cx="12" cy="12" r="3"></circle></svg>
+                                        İlanı İncele
+                                    </a>
+                                    <a asp-page="./Edit" asp-route-id="@item.Id" class="im-btn-edit">
+                                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path></svg>
+                                        İlanı Düzenle
+                                    </a>
+                                    <a asp-page="./Delete" asp-route-id="@item.Id" class="im-btn-delete">
+                                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"></path><path d="M10 11v6"></path><path d="M14 11v6"></path><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"></path></svg>
+                                        İlanı Sil
+                                    </a>
+                                </div>
+                            </div>
+                        </div>
+                    </article>
+                </div>
+
+                sira++;
+            }
+        </div>
+
+        <!-- Filtre Sonucu Boş Mesajı -->
+        <div id="imNoMatch" class="im-empty-card mt-2 d-none">
+            <div class="im-empty-icon">
+                <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line><line x1="8" y1="11" x2="14" y2="11"></line></svg>
+            </div>
+            <h4 class="fw-bold text-dark mb-2">Aramanızla eşleşen ilan bulunamadı</h4>
+            <p class="text-muted mb-4">Farklı bir anahtar kelime deneyin veya beceri filtresini temizleyin.</p>
+            <button type="button" id="imNoMatchReset" class="im-btn-primary">
+                Tüm İlanları Göster
+            </button>
+        </div>
+    }
+</div>
+
+@if (hasIlanlar)
+{
+    <script>
+        document.addEventListener("DOMContentLoaded", function () {
+            const list = document.getElementById("imCardsList");
+            const searchInput = document.getElementById("imSearchInput");
+            const clearSearchBtn = document.getElementById("imClearSearch");
+            const sortSelect = document.getElementById("imSortSelect");
+            const skillChips = document.querySelectorAll(".im-chip");
+            const visibleCountEl = document.getElementById("imVisibleCount");
+            const resetAllBtn = document.getElementById("imResetAll");
+            const noMatchEl = document.getElementById("imNoMatch");
+            const noMatchResetBtn = document.getElementById("imNoMatchReset");
+
+            if (!list) return;
+
+            const items = Array.from(list.querySelectorAll(".im-item"));
+            let activeSkill = "";
+
+            function applyFilters() {
+                const query = (searchInput?.value || "").trim().toLocaleLowerCase("tr");
+                const sortMode = sortSelect?.value || "default";
+
+                if (clearSearchBtn) {
+                    clearSearchBtn.classList.toggle("d-none", query.length === 0);
+                }
+
+                const sorted = items.slice().sort(function (a, b) {
+                    switch (sortMode) {
+                        case "budget-desc":
+                            return parseFloat(b.dataset.budget || "0") - parseFloat(a.dataset.budget || "0");
+                        case "budget-asc":
+                            return parseFloat(a.dataset.budget || "0") - parseFloat(b.dataset.budget || "0");
+                        case "duration-asc":
+                            return parseFloat(a.dataset.duration || "0") - parseFloat(b.dataset.duration || "0");
+                        case "duration-desc":
+                            return parseFloat(b.dataset.duration || "0") - parseFloat(a.dataset.duration || "0");
+                        case "title-asc":
+                            return (a.dataset.title || "").localeCompare(b.dataset.title || "", "tr");
+                        default:
+                            return Number(a.dataset.order || "0") - Number(b.dataset.order || "0");
+                    }
+                });
+
+                let visible = 0;
+                sorted.forEach(function (el) {
+                    const haystack = el.dataset.search || "";
+                    const skillsRaw = el.dataset.skills || "";
+                    const tokens = skillsRaw ? skillsRaw.split("|") : [];
+
+                    const matchQuery = !query || haystack.includes(query);
+                    const matchSkill = !activeSkill || tokens.includes(activeSkill);
+                    const isVisible = matchQuery && matchSkill;
+
+                    el.classList.toggle("d-none", !isVisible);
+                    if (isVisible) visible++;
+                    list.appendChild(el);
+                });
+
+                if (visibleCountEl) visibleCountEl.textContent = visible;
+
+                const hasFilter = query.length > 0 || activeSkill !== "" || sortMode !== "default";
+                if (resetAllBtn) resetAllBtn.classList.toggle("d-none", !hasFilter);
+                if (noMatchEl) noMatchEl.classList.toggle("d-none", visible > 0);
+            }
+
+            function resetAll() {
+                if (searchInput) searchInput.value = "";
+                if (sortSelect) sortSelect.value = "default";
+                activeSkill = "";
+                skillChips.forEach(function (c) {
+                    c.classList.toggle("active", c.dataset.skill === "");
+                });
+                applyFilters();
+            }
+
+            searchInput?.addEventListener("input", applyFilters);
+            clearSearchBtn?.addEventListener("click", function () {
+                if (searchInput) {
+                    searchInput.value = "";
+                    searchInput.focus();
+                }
+                applyFilters();
+            });
+            sortSelect?.addEventListener("change", applyFilters);
+
+            skillChips.forEach(function (chip) {
+                chip.addEventListener("click", function () {
+                    activeSkill = chip.dataset.skill || "";
+                    skillChips.forEach(function (c) { c.classList.remove("active"); });
+                    chip.classList.add("active");
+                    applyFilters();
+                });
+            });
+
+            resetAllBtn?.addEventListener("click", resetAll);
+            noMatchResetBtn?.addEventListener("click", resetAll);
+        });
+    </script>
+}

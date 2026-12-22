@@ -1,0 +1,1273 @@
+@page "{ilanId:int?}"
+@model IsPlatformu.Pages.Teklifler.KarsilastirModel
+@{
+    ViewData["Title"] = "Başvuranları Karşılaştır";
+    var trCulture = new System.Globalization.CultureInfo("tr-TR");
+    var invCulture = System.Globalization.CultureInfo.InvariantCulture;
+
+    var durumMesaji = TempData["DurumMesaji"] as string;
+    var hataMesaji = TempData["HataMesaji"] as string;
+
+    var hasIlanlar = Model.IlanSecenekleri.Any();
+    var hasAdaylar = Model.Adaylar.Any();
+
+    var avatarRenkleri = new[]
+    {
+        "linear-gradient(135deg, #4f46e5 0%, #7c3aed 100%)",
+        "linear-gradient(135deg, #047857 0%, #10b981 100%)",
+        "linear-gradient(135deg, #0284c7 0%, #38bdf8 100%)",
+        "linear-gradient(135deg, #d97706 0%, #f59e0b 100%)",
+        "linear-gradient(135deg, #be123c 0%, #f43f5e 100%)"
+    };
+}
+
+<style>
+    /* =========================================================
+       İş Platformu - Başvuran Karşılaştırma (.tk-* izole)
+       ========================================================= */
+    .tk-wrapper {
+        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+        color: #0f172a;
+        padding-bottom: 2.5rem;
+    }
+
+    .tk-min-0 { min-width: 0; }
+
+    /* Bildirimler */
+    .tk-alert {
+        display: flex;
+        align-items: center;
+        gap: 0.65rem;
+        border-radius: 1rem;
+        padding: 0.9rem 1.2rem;
+        margin-bottom: 1.2rem;
+        font-size: 0.92rem;
+        font-weight: 700;
+    }
+
+    .tk-alert-ok {
+        background-color: #ecfdf5;
+        border: 1px solid #a7f3d0;
+        color: #065f46;
+    }
+
+    .tk-alert-err {
+        background-color: #fff1f2;
+        border: 1px solid #fecdd3;
+        color: #be123c;
+    }
+
+    /* Hero */
+    .tk-hero {
+        position: relative;
+        overflow: hidden;
+        background: linear-gradient(135deg, #0f172a 0%, #1e1b4b 48%, #4338ca 100%);
+        color: #ffffff;
+        border-radius: 1.4rem;
+        padding: 2.15rem 2.2rem;
+        margin-bottom: 1.4rem;
+        box-shadow: 0 20px 44px rgba(30, 27, 75, 0.2);
+    }
+
+    .tk-hero::before {
+        content: "";
+        position: absolute;
+        top: -110px;
+        right: -80px;
+        width: 320px;
+        height: 320px;
+        border-radius: 50%;
+        background: radial-gradient(circle, rgba(129, 140, 248, 0.35) 0%, rgba(129, 140, 248, 0) 70%);
+        pointer-events: none;
+    }
+
+    .tk-hero-inner { position: relative; z-index: 2; }
+
+    .tk-eyebrow {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.45rem;
+        background: rgba(255, 255, 255, 0.12);
+        border: 1px solid rgba(255, 255, 255, 0.22);
+        color: #e0e7ff;
+        font-size: 0.78rem;
+        font-weight: 700;
+        padding: 0.32rem 0.8rem;
+        border-radius: 999px;
+        margin-bottom: 0.7rem;
+    }
+
+    .tk-hero-title {
+        font-size: clamp(1.6rem, 3vw, 2.25rem);
+        font-weight: 800;
+        letter-spacing: -0.03em;
+        margin-bottom: 0.4rem;
+    }
+
+    .tk-hero-sub {
+        color: #dbeafe;
+        font-size: 0.96rem;
+        line-height: 1.55;
+        max-width: 620px;
+        margin-bottom: 0;
+    }
+
+    .tk-btn-white,
+    .tk-btn-glass {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.45rem;
+        font-weight: 700;
+        font-size: 0.9rem;
+        padding: 0.68rem 1.2rem;
+        border-radius: 0.8rem;
+        text-decoration: none;
+        transition: transform 0.16s ease, background-color 0.16s ease;
+    }
+
+    .tk-btn-white {
+        background-color: #ffffff;
+        color: #1e1b4b;
+        border: 1px solid #ffffff;
+    }
+
+    .tk-btn-white:hover { color: #312e81; background-color: #f8fafc; transform: translateY(-2px); }
+
+    .tk-btn-glass {
+        background-color: rgba(255, 255, 255, 0.12);
+        color: #ffffff;
+        border: 1px solid rgba(255, 255, 255, 0.26);
+    }
+
+    .tk-btn-glass:hover { color: #ffffff; background-color: rgba(255, 255, 255, 0.22); transform: translateY(-2px); }
+
+    /* İlan Seçim ve Kontrol Çubuğu */
+    .tk-panel {
+        background-color: #ffffff;
+        border: 1px solid #e2e8f0;
+        border-radius: 1.2rem;
+        padding: 1.15rem 1.25rem;
+        margin-bottom: 1.2rem;
+        box-shadow: 0 5px 18px rgba(15, 23, 42, 0.035);
+    }
+
+    .tk-select {
+        border: 1px solid #cbd5e1;
+        border-radius: 0.75rem;
+        padding: 0.6rem 0.9rem;
+        font-size: 0.9rem;
+        font-weight: 600;
+        color: #0f172a;
+        background-color: #f8fafc;
+        width: 100%;
+        cursor: pointer;
+    }
+
+    .tk-select:focus {
+        outline: none;
+        border-color: #4f46e5;
+        background-color: #ffffff;
+        box-shadow: 0 0 0 0.2rem rgba(79, 70, 229, 0.14);
+    }
+
+    .tk-job-pills {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.45rem;
+        margin-top: 0.85rem;
+        padding-top: 0.85rem;
+        border-top: 1px solid #f1f5f9;
+    }
+
+    .tk-job-pill {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.4rem;
+        padding: 0.36rem 0.8rem;
+        border-radius: 999px;
+        border: 1px solid #e2e8f0;
+        background-color: #f8fafc;
+        color: #334155;
+        font-size: 0.8rem;
+        font-weight: 700;
+        text-decoration: none;
+        transition: all 0.15s ease;
+    }
+
+    .tk-job-pill:hover { border-color: #a5b4fc; background-color: #eef2ff; color: #3730a3; }
+
+    .tk-job-pill.active {
+        background-color: #4f46e5;
+        border-color: #4f46e5;
+        color: #ffffff;
+    }
+
+    .tk-pending-dot {
+        width: 7px;
+        height: 7px;
+        border-radius: 50%;
+        background-color: #f59e0b;
+        display: inline-block;
+    }
+
+    /* KPI Kartları */
+    .tk-kpi-card {
+        background-color: #ffffff;
+        border: 1px solid #e2e8f0;
+        border-radius: 1.1rem;
+        padding: 1rem 1.15rem;
+        height: 100%;
+        box-shadow: 0 4px 12px rgba(15, 23, 42, 0.03);
+    }
+
+    .tk-kpi-label {
+        font-size: 0.72rem;
+        font-weight: 700;
+        text-transform: uppercase;
+        letter-spacing: 0.04em;
+        color: #64748b;
+        margin-bottom: 0.18rem;
+    }
+
+    .tk-kpi-value {
+        font-size: 1.32rem;
+        font-weight: 800;
+        color: #0f172a;
+        letter-spacing: -0.02em;
+    }
+
+    .tk-kpi-sub { font-size: 0.77rem; color: #64748b; margin-top: 0.18rem; }
+
+    /* Filtre / Aday Seçimi */
+    .tk-candidate-checks {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 0.45rem;
+        margin-top: 0.85rem;
+        padding-top: 0.85rem;
+        border-top: 1px solid #f1f5f9;
+    }
+
+    .tk-check-pill {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.4rem;
+        background-color: #f8fafc;
+        border: 1px solid #cbd5e1;
+        border-radius: 999px;
+        padding: 0.3rem 0.75rem;
+        font-size: 0.8rem;
+        font-weight: 700;
+        color: #334155;
+        cursor: pointer;
+        user-select: none;
+    }
+
+    .tk-check-pill input { accent-color: #4f46e5; cursor: pointer; }
+
+    /* Karşılaştırma Tablosu */
+    .tk-matrix-card {
+        background-color: #ffffff;
+        border: 1px solid #e2e8f0;
+        border-radius: 1.25rem;
+        overflow: hidden;
+        box-shadow: 0 10px 28px rgba(15, 23, 42, 0.05);
+    }
+
+    .tk-table-scroll {
+        overflow-x: auto;
+        -webkit-overflow-scrolling: touch;
+    }
+
+    .tk-matrix {
+        width: 100%;
+        border-collapse: separate;
+        border-spacing: 0;
+        min-width: 720px;
+    }
+
+    .tk-matrix th,
+    .tk-matrix td {
+        border-bottom: 1px solid #e2e8f0;
+        border-right: 1px solid #f1f5f9;
+        padding: 1rem 1.15rem;
+        vertical-align: top;
+    }
+
+    .tk-matrix thead th {
+        background-color: #f8fafc;
+        border-bottom: 2px solid #e2e8f0;
+        vertical-align: top;
+    }
+
+    .tk-matrix th:last-child,
+    .tk-matrix td:last-child {
+        border-right: none;
+    }
+
+    .tk-matrix tbody tr:last-child th,
+    .tk-matrix tbody tr:last-child td {
+        border-bottom: none;
+    }
+
+    .tk-row-label {
+        position: sticky;
+        left: 0;
+        z-index: 2;
+        background-color: #f8fafc;
+        width: 195px;
+        min-width: 175px;
+        max-width: 210px;
+        font-size: 0.79rem;
+        font-weight: 800;
+        text-transform: uppercase;
+        letter-spacing: 0.04em;
+        color: #475569;
+        border-right: 2px solid #e2e8f0 !important;
+    }
+
+    .tk-col-cell {
+        min-width: 255px;
+        width: 280px;
+    }
+
+    .tk-col-cell.is-accepted-col {
+        background-color: #f0fdf4;
+    }
+
+    .tk-col-cell.is-rejected-col {
+        background-color: #fafafa;
+        opacity: 0.85;
+    }
+
+    .tk-avatar {
+        width: 44px;
+        height: 44px;
+        border-radius: 0.85rem;
+        color: #ffffff;
+        font-weight: 800;
+        font-size: 0.92rem;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        flex-shrink: 0;
+    }
+
+    .tk-name-link {
+        font-size: 1rem;
+        font-weight: 800;
+        color: #0f172a;
+        text-decoration: none;
+    }
+
+    .tk-name-link:hover { color: #4f46e5; text-decoration: underline; }
+
+    .tk-win-badges {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.3rem;
+        margin-top: 0.6rem;
+    }
+
+    .tk-win-pill {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.22rem;
+        font-size: 0.7rem;
+        font-weight: 800;
+        padding: 0.2rem 0.52rem;
+        border-radius: 999px;
+        border: 1px solid transparent;
+    }
+
+    .tk-win-price { background-color: #ecfdf5; color: #065f46; border-color: #a7f3d0; }
+    .tk-win-rating { background-color: #fffbeb; color: #b45309; border-color: #fde68a; }
+    .tk-win-exp { background-color: #eef2ff; color: #3730a3; border-color: #c7d2fe; }
+
+    .tk-price-big {
+        font-size: 1.25rem;
+        font-weight: 800;
+        color: #065f46;
+        letter-spacing: -0.02em;
+    }
+
+    .tk-diff-pill {
+        display: inline-flex;
+        align-items: center;
+        font-size: 0.72rem;
+        font-weight: 700;
+        padding: 0.2rem 0.52rem;
+        border-radius: 999px;
+        margin-top: 0.35rem;
+        border: 1px solid transparent;
+    }
+
+    .tk-diff-low { background-color: #f0fdf4; color: #166534; border-color: #bbf7d0; }
+    .tk-diff-eq { background-color: #f1f5f9; color: #334155; border-color: #e2e8f0; }
+    .tk-diff-high { background-color: #fff7ed; color: #c2410c; border-color: #fed7aa; }
+
+    .tk-rating-big {
+        font-size: 1.2rem;
+        font-weight: 800;
+        color: #0f172a;
+    }
+
+    .tk-stars { display: inline-flex; align-items: center; gap: 0.14rem; }
+
+    .tk-progress-mini {
+        height: 7px;
+        border-radius: 999px;
+        background-color: #e2e8f0;
+        overflow: hidden;
+        margin-top: 0.45rem;
+        max-width: 170px;
+    }
+
+    .tk-progress-fill {
+        height: 100%;
+        border-radius: 999px;
+        background: linear-gradient(90deg, #10b981 0%, #059669 100%);
+    }
+
+    /* Önceki Değerlendirme Kartları */
+    .tk-review-item {
+        background-color: #f8fafc;
+        border: 1px solid #e2e8f0;
+        border-left: 3px solid #f59e0b;
+        border-radius: 0.75rem;
+        padding: 0.65rem 0.78rem;
+        margin-bottom: 0.55rem;
+    }
+
+    .tk-review-text {
+        font-size: 0.82rem;
+        color: #334155;
+        font-style: italic;
+        line-height: 1.45;
+        margin: 0.3rem 0 0.25rem;
+        word-break: break-word;
+    }
+
+    .tk-review-meta {
+        font-size: 0.72rem;
+        color: #64748b;
+    }
+
+    .tk-skill-pill {
+        display: inline-block;
+        font-size: 0.72rem;
+        font-weight: 700;
+        color: #3730a3;
+        background-color: #eef2ff;
+        border: 1px solid #e0e7ff;
+        border-radius: 999px;
+        padding: 0.18rem 0.54rem;
+        margin: 0 0.28rem 0.28rem 0;
+    }
+
+    .tk-quote {
+        background-color: #f8fafc;
+        border: 1px solid #e2e8f0;
+        border-left: 3px solid #cbd5e1;
+        border-radius: 0.7rem;
+        padding: 0.65rem 0.8rem;
+        font-size: 0.83rem;
+        color: #475569;
+        font-style: italic;
+        line-height: 1.5;
+        white-space: pre-wrap;
+        word-break: break-word;
+        margin: 0;
+    }
+
+    /* Durum ve Aksiyon Butonları */
+    .tk-status-badge {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.35rem;
+        font-size: 0.74rem;
+        font-weight: 800;
+        padding: 0.24rem 0.64rem;
+        border-radius: 999px;
+        border: 1px solid transparent;
+    }
+
+    .tk-st-pending { background-color: #fffbeb; color: #b45309; border-color: #fde68a; }
+    .tk-st-accepted { background-color: #ecfdf5; color: #065f46; border-color: #a7f3d0; }
+    .tk-st-delivered { background-color: #eef2ff; color: #3730a3; border-color: #c7d2fe; }
+    .tk-st-completed { background-color: #f0f9ff; color: #075985; border-color: #bae6fd; }
+    .tk-st-rejected { background-color: #fff1f2; color: #be123c; border-color: #fecdd3; }
+
+    .tk-btn-accept,
+    .tk-btn-reject,
+    .tk-btn-manage {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 0.38rem;
+        width: 100%;
+        padding: 0.6rem 0.9rem;
+        border-radius: 0.75rem;
+        font-size: 0.85rem;
+        font-weight: 800;
+        cursor: pointer;
+        border: 1px solid transparent;
+        text-decoration: none;
+        transition: all 0.15s ease;
+    }
+
+    .tk-btn-accept {
+        background-color: #059669;
+        color: #ffffff;
+        box-shadow: 0 5px 14px rgba(5, 150, 105, 0.22);
+    }
+
+    .tk-btn-accept:hover { background-color: #047857; color: #ffffff; transform: translateY(-1px); }
+
+    .tk-btn-reject {
+        background-color: #fff1f2;
+        border-color: #fecdd3;
+        color: #be123c;
+        margin-top: 0.45rem;
+    }
+
+    .tk-btn-reject:hover { background-color: #e11d48; border-color: #e11d48; color: #ffffff; }
+
+    .tk-btn-manage {
+        background-color: #eef2ff;
+        border-color: #c7d2fe;
+        color: #3730a3;
+    }
+
+    .tk-btn-manage:hover { background-color: #4f46e5; border-color: #4f46e5; color: #ffffff; }
+
+    .tk-btn-more-reviews {
+        background: none;
+        border: none;
+        padding: 0;
+        color: #4f46e5;
+        font-size: 0.78rem;
+        font-weight: 700;
+        text-decoration: underline;
+        cursor: pointer;
+    }
+
+    .tk-empty-card {
+        background-color: #ffffff;
+        border: 1px dashed #cbd5e1;
+        border-radius: 1.35rem;
+        padding: 3.5rem 1.75rem;
+        text-align: center;
+    }
+
+    .tk-info-banner {
+        display: flex;
+        align-items: center;
+        gap: 0.6rem;
+        background-color: #f0f9ff;
+        border: 1px solid #bae6fd;
+        color: #075985;
+        border-radius: 0.9rem;
+        padding: 0.75rem 1rem;
+        font-size: 0.86rem;
+        font-weight: 700;
+        margin-bottom: 1rem;
+    }
+
+    @@media (max-width: 767.98px) {
+        .tk-hero { padding: 1.65rem 1.3rem; border-radius: 1.1rem; }
+        .tk-row-label { width: 135px; min-width: 125px; font-size: 0.72rem; padding: 0.8rem; }
+        .tk-col-cell { min-width: 225px; padding: 0.85rem; }
+    }
+
+    @@media (prefers-reduced-motion: reduce) {
+        .tk-btn-white,
+        .tk-btn-glass,
+        .tk-btn-accept,
+        .tk-btn-reject,
+        .tk-job-pill {
+            transition: none !important;
+        }
+    }
+</style>
+
+<div class="tk-wrapper">
+
+    <!-- ==================== 1. HERO ==================== -->
+    <section class="tk-hero">
+        <div class="tk-hero-inner">
+            <div class="row align-items-center g-3">
+                <div class="col-lg-7">
+                    <div class="tk-eyebrow">Aday Karşılaştırma Paneli</div>
+                    <h1 class="tk-hero-title">Başvuranları Karşılaştır</h1>
+                    <p class="tk-hero-sub">
+                        İlanınıza teklif veren freelancerların ortalama puanlarını, teklif ücretlerini,
+                        teslim performanslarını ve önceki işveren değerlendirmelerini yan yana inceleyip en uygun adayı seçin.
+                    </p>
+                </div>
+                <div class="col-lg-5 d-flex flex-wrap gap-2 justify-content-lg-end">
+                    <a asp-page="/Teklifler/Index" class="tk-btn-glass">
+                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><line x1="19" y1="12" x2="5" y2="12"></line><polyline points="12 19 5 12 12 5"></polyline></svg>
+                        Gelen Başvurular
+                    </a>
+                    <a asp-page="/Ilanlar/Ilanlarim" class="tk-btn-white">İlanlarım</a>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    @if (!string.IsNullOrWhiteSpace(durumMesaji))
+    {
+        <div class="tk-alert tk-alert-ok alert alert-dismissible fade show" role="alert">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" class="flex-shrink-0"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path><polyline points="22 4 12 14.01 9 11.01"></polyline></svg>
+            <span>@durumMesaji</span>
+            <button type="button" class="btn-close ms-auto" data-bs-dismiss="alert" aria-label="Kapat"></button>
+        </div>
+    }
+
+    @if (!string.IsNullOrWhiteSpace(hataMesaji))
+    {
+        <div class="tk-alert tk-alert-err alert alert-dismissible fade show" role="alert">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" class="flex-shrink-0"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="8" x2="12" y2="12"></line><line x1="12" y1="16" x2="12.01" y2="16"></line></svg>
+            <span>@hataMesaji</span>
+            <button type="button" class="btn-close ms-auto" data-bs-dismiss="alert" aria-label="Kapat"></button>
+        </div>
+    }
+
+    @if (!hasIlanlar)
+    {
+        <div class="tk-empty-card">
+            <h3 class="fw-bold text-dark mb-2">Karşılaştırılacak başvuru bulunmuyor</h3>
+            <p class="text-muted mb-4">İlanlarınıza henüz teklif gelmemiş. Freelancerlar başvurduğunda burada ilan bazında yan yana karşılaştırabilirsiniz.</p>
+            <a asp-page="/Ilanlar/Ilanlarim" class="tk-btn-manage d-inline-flex w-auto px-4">İlanlarıma Git</a>
+        </div>
+    }
+    else
+    {
+        <!-- ==================== 2. İLAN SEÇİCİ ==================== -->
+        <section class="tk-panel">
+            <div class="row g-3 align-items-center">
+                <div class="col-md-3">
+                    <label for="tkJobSelect" class="small fw-bold text-uppercase text-muted mb-1 d-block">İlan Seçin</label>
+                    <div class="small text-secondary">Karşılaştırılacak başvuruların ait olduğu ilan</div>
+                </div>
+                <div class="col-md-9">
+                    <select id="tkJobSelect" class="tk-select" onchange="if (this.value) location.href = this.value;">
+                        @if (Model.SeciliIlanBulunamadi)
+                        {
+                            <option value="" selected>— Bir ilan seçin —</option>
+                        }
+                        @foreach (var sec in Model.IlanSecenekleri)
+                        {
+                            var isSelected = Model.SeciliIlan != null && Model.SeciliIlan.Id == sec.IlanId;
+                            var url = Url.Page("/Teklifler/Karsilastir", new { ilanId = sec.IlanId });
+                            var label = sec.BekleyenSayisi > 0
+                                ? $"{sec.Baslik} ({sec.ToplamBasvuru} başvuru · {sec.BekleyenSayisi} bekliyor)"
+                                : $"{sec.Baslik} ({sec.ToplamBasvuru} başvuru)";
+
+                            <option value="@url" selected="@(isSelected ? "selected" : null)">@label</option>
+                        }
+                    </select>
+                </div>
+            </div>
+
+            @if (Model.IlanSecenekleri.Count <= 8)
+            {
+                <div class="tk-job-pills">
+                    @foreach (var sec in Model.IlanSecenekleri)
+                    {
+                        var active = Model.SeciliIlan != null && Model.SeciliIlan.Id == sec.IlanId;
+                        <a asp-page="/Teklifler/Karsilastir" asp-route-ilanId="@sec.IlanId" class="tk-job-pill @(active ? "active" : "")">
+                            @if (sec.BekleyenSayisi > 0 && !active)
+                            {
+                                <span class="tk-pending-dot" title="Bekleyen başvuru var"></span>
+                            }
+                            <span>@sec.Baslik</span>
+                            <span class="opacity-75">(@sec.ToplamBasvuru)</span>
+                        </a>
+                    }
+                </div>
+            }
+        </section>
+
+        @if (Model.SeciliIlanBulunamadi || !hasAdaylar)
+        {
+            <div class="tk-empty-card">
+                <h4 class="fw-bold text-dark mb-2">Seçilen ilan için başvuru bulunamadı</h4>
+                <p class="text-muted mb-3">Yukarıdaki listeden başvurusu bulunan ilanlarınızdan birini seçebilirsiniz.</p>
+                <a asp-page="/Teklifler/Karsilastir" class="tk-btn-manage d-inline-flex w-auto px-4">İlk İlanı Aç</a>
+            </div>
+        }
+        else
+        {
+            <!-- ==================== 3. İLAN ÖZET KPI'LARI ==================== -->
+            <section class="row g-3 mb-3">
+                <div class="col-6 col-xl-3">
+                    <div class="tk-kpi-card">
+                        <div class="tk-kpi-label">İlan Bütçesi</div>
+                        <div class="tk-kpi-value">@(Model.SeciliIlanButce > 0 ? $"{Model.SeciliIlanButce.ToString("N0", trCulture)} ₺" : "Belirtilmedi")</div>
+                        <div class="tk-kpi-sub text-truncate">@Model.SeciliIlan?.Baslik</div>
+                    </div>
+                </div>
+                <div class="col-6 col-xl-3">
+                    <div class="tk-kpi-card">
+                        <div class="tk-kpi-label">Hedef Süre</div>
+                        <div class="tk-kpi-value">@(Model.SeciliIlanSure > 0 ? $"{Model.SeciliIlan!.Sure} Gün" : "—")</div>
+                        <div class="tk-kpi-sub">Teslim performansına baz alınır</div>
+                    </div>
+                </div>
+                <div class="col-6 col-xl-3">
+                    <div class="tk-kpi-card">
+                        <div class="tk-kpi-label">Toplam Aday</div>
+                        <div class="tk-kpi-value">@Model.Adaylar.Count</div>
+                        <div class="tk-kpi-sub">@Model.BekleyenSayisi bekleyen teklif</div>
+                    </div>
+                </div>
+                <div class="col-6 col-xl-3">
+                    <div class="tk-kpi-card">
+                        <div class="tk-kpi-label">Teklif Aralığı</div>
+                        <div class="tk-kpi-value">
+                            @if (Model.EnDusukTeklifTutar.HasValue && Model.EnYuksekTeklifTutar.HasValue)
+                            {
+                                if (Model.EnDusukTeklifTutar.Value == Model.EnYuksekTeklifTutar.Value)
+                                {
+                                    @($"{Model.EnDusukTeklifTutar.Value.ToString("N0", trCulture)} ₺")
+                                }
+                                else
+                                {
+                                    @($"{Model.EnDusukTeklifTutar.Value.ToString("N0", trCulture)}–{Model.EnYuksekTeklifTutar.Value.ToString("N0", trCulture)} ₺")
+                                }
+                            }
+                            else
+                            {
+                                <text>—</text>
+                            }
+                        </div>
+                        <div class="tk-kpi-sub">En düşük – en yüksek teklif</div>
+                    </div>
+                </div>
+            </section>
+
+            @if (Model.SeciliIlandaKabulVarMi)
+            {
+                <div class="tk-info-banner">
+                    <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" class="flex-shrink-0"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="16" x2="12" y2="12"></line><line x1="12" y1="8" x2="12.01" y2="8"></line></svg>
+                    <span>Bu ilanda zaten seçilmiş bir freelancer bulunuyor. Süreç takibini ve teslim onayını <a asp-page="/Teklifler/Index" class="text-decoration-underline text-dark">Gelen Başvurular</a> ekranından yönetebilirsiniz.</span>
+                </div>
+            }
+
+            <!-- ==================== 4. SIRALAMA & ADAY SEÇİM ÇUBUĞU ==================== -->
+            <section class="tk-panel">
+                <div class="row g-2 align-items-center">
+                    <div class="col-md-5">
+                        <label for="tkSortSelect" class="small fw-bold text-muted me-2">Sütun Sıralaması:</label>
+                        <select id="tkSortSelect" class="tk-select d-inline-block w-auto" style="min-width: 240px;">
+                            <option value="default">Varsayılan</option>
+                            <option value="price-asc">Teklif Ücreti: En Düşük Önce</option>
+                            <option value="rating-desc">Ortalama Puan: En Yüksek Önce</option>
+                            <option value="completed-desc">Tamamlanan İş: En Çok Önce</option>
+                            <option value="ontime-desc">Zamanında Teslim: En Yüksek Önce</option>
+                        </select>
+                    </div>
+                    <div class="col-md-7 d-flex flex-wrap align-items-center justify-content-md-end gap-3">
+                        @if (Model.BekleyenSayisi > 0 && Model.BekleyenSayisi < Model.Adaylar.Count)
+                        {
+                            <label class="tk-check-pill mb-0">
+                                <input type="checkbox" id="tkOnlyPending" />
+                                Sadece Bekleyenleri Göster (@Model.BekleyenSayisi)
+                            </label>
+                        }
+                        <span class="small text-muted">
+                            <strong id="tkVisibleColCount" class="text-dark">@Model.Adaylar.Count</strong> aday karşılaştırılıyor
+                        </span>
+                    </div>
+                </div>
+
+                @if (Model.Adaylar.Count > 1)
+                {
+                    <div class="tk-candidate-checks">
+                        <span class="small fw-bold text-muted me-1">Adayları Seç:</span>
+                        @foreach (var aday in Model.Adaylar)
+                        {
+                            <label class="tk-check-pill mb-0">
+                                <input type="checkbox" class="tk-col-toggle" value="@aday.TeklifId" data-status="@aday.Durum" checked />
+                                @aday.AdSoyad
+                            </label>
+                        }
+                    </div>
+                }
+            </section>
+
+            <!-- ==================== 5. YAN YANA KARŞILAŞTIRMA MATRİSİ ==================== -->
+            <div class="tk-matrix-card">
+                <div class="tk-table-scroll">
+                    <table class="tk-matrix" id="tkMatrixTable">
+                        <thead>
+                            <tr>
+                                <th class="tk-row-label">Karşılaştırma Kriteri</th>
+                                @{ var colOrder = 0; }
+                                @foreach (var aday in Model.Adaylar)
+                                {
+                                    var avatarBg = avatarRenkleri[Math.Abs(aday.FreelancerId) % avatarRenkleri.Length];
+                                    var stClass = aday.Durum == "Kabul Edildi" ? "tk-st-accepted"
+                                        : aday.Durum == "Teslim Edildi" ? "tk-st-delivered"
+                                        : aday.Durum == "Tamamlandı" ? "tk-st-completed"
+                                        : aday.Durum == "Reddedildi" ? "tk-st-rejected"
+                                        : "tk-st-pending";
+                                    var colState = (aday.Durum == "Kabul Edildi" || aday.Durum == "Teslim Edildi" || aday.Durum == "Tamamlandı")
+                                        ? "is-accepted-col"
+                                        : aday.Durum == "Reddedildi" ? "is-rejected-col" : "";
+
+                                    <th class="tk-col-cell @colState"
+                                        data-teklif-id="@aday.TeklifId"
+                                        data-status="@aday.Durum"
+                                        data-order="@colOrder"
+                                        data-price="@(aday.Fiyat > 0 ? aday.Fiyat.ToString("0.00", invCulture) : "999999999")"
+                                        data-rating="@((aday.Istatistik.OrtalamaPuan ?? -1).ToString("0.00", invCulture))"
+                                        data-completed="@aday.Istatistik.TamamlananIsSayisi"
+                                        data-ontime="@(aday.Istatistik.ZamanindaTeslimOrani ?? -1)">
+
+                                        <div class="d-flex align-items-center gap-2">
+                                            <span class="tk-avatar" style="background: @avatarBg;" aria-hidden="true">@aday.BasHarf</span>
+                                            <div class="tk-min-0">
+                                                <a asp-page="/Freelancerlar/Details" asp-route-id="@aday.FreelancerId" class="tk-name-link d-block text-truncate">
+                                                    @aday.AdSoyad
+                                                </a>
+                                                <span class="tk-status-badge @stClass mt-1">@aday.Durum</span>
+                                            </div>
+                                        </div>
+
+                                        @if (aday.EnDusukTeklif || aday.EnYuksekPuan || aday.EnDeneyimli)
+                                        {
+                                            <div class="tk-win-badges">
+                                                @if (aday.EnDusukTeklif)
+                                                {
+                                                    <span class="tk-win-pill tk-win-price">En Uygun Teklif</span>
+                                                }
+                                                @if (aday.EnYuksekPuan)
+                                                {
+                                                    <span class="tk-win-pill tk-win-rating">★ En Yüksek Puan</span>
+                                                }
+                                                @if (aday.EnDeneyimli)
+                                                {
+                                                    <span class="tk-win-pill tk-win-exp">En Deneyimli</span>
+                                                }
+                                            </div>
+                                        }
+                                    </th>
+                                    colOrder++;
+                                }
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <!-- SATIR 1: TEKLİF ÜCRETİ -->
+                            <tr>
+                                <th class="tk-row-label">Teklif Ücreti</th>
+                                @foreach (var aday in Model.Adaylar)
+                                {
+                                    var colState = (aday.Durum == "Kabul Edildi" || aday.Durum == "Teslim Edildi" || aday.Durum == "Tamamlandı")
+                                        ? "is-accepted-col" : aday.Durum == "Reddedildi" ? "is-rejected-col" : "";
+                                    var fiyatFmt = aday.Fiyat % 1 == 0
+                                        ? aday.Fiyat.ToString("N0", trCulture)
+                                        : aday.Fiyat.ToString("N2", trCulture);
+
+                                    <td class="tk-col-cell @colState" data-teklif-id="@aday.TeklifId">
+                                        <div class="tk-price-big">@fiyatFmt ₺</div>
+                                        @if (aday.ButceFarkYuzde.HasValue)
+                                        {
+                                            if (aday.ButceFarkYuzde.Value == 0)
+                                            {
+                                                <span class="tk-diff-pill tk-diff-eq">Bütçeyle eşit</span>
+                                            }
+                                            else if (aday.ButceFarkYuzde.Value < 0)
+                                            {
+                                                <span class="tk-diff-pill tk-diff-low">Bütçeden %@Math.Abs(aday.ButceFarkYuzde.Value) uygun</span>
+                                            }
+                                            else
+                                            {
+                                                <span class="tk-diff-pill tk-diff-high">Bütçeden %@aday.ButceFarkYuzde.Value yüksek</span>
+                                            }
+                                        }
+                                    </td>
+                                }
+                            </tr>
+
+                            <!-- SATIR 2: ORTALAMA PUAN -->
+                            <tr>
+                                <th class="tk-row-label">Ortalama Puan</th>
+                                @foreach (var aday in Model.Adaylar)
+                                {
+                                    var colState = (aday.Durum == "Kabul Edildi" || aday.Durum == "Teslim Edildi" || aday.Durum == "Tamamlandı")
+                                        ? "is-accepted-col" : aday.Durum == "Reddedildi" ? "is-rejected-col" : "";
+
+                                    <td class="tk-col-cell @colState" data-teklif-id="@aday.TeklifId">
+                                        @if (aday.Istatistik.OrtalamaPuan.HasValue)
+                                        {
+                                            var doluYildiz = Math.Clamp((int)Math.Round(aday.Istatistik.OrtalamaPuan.Value), 0, 5);
+                                            <div class="d-flex align-items-center gap-2">
+                                                <span class="tk-rating-big">@aday.Istatistik.OrtalamaPuan.Value.ToString("0.0", trCulture)</span>
+                                                <span class="tk-stars" aria-label="@aday.Istatistik.OrtalamaPuan.Value.ToString("0.0") / 5">
+                                                    @for (int i = 0; i < doluYildiz; i++)
+                                                    {
+                                                        <svg width="15" height="15" viewBox="0 0 24 24" fill="#f59e0b" stroke="#d97706" stroke-width="1.2"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon></svg>
+                                                    }
+                                                    @for (int i = doluYildiz; i < 5; i++)
+                                                    {
+                                                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#cbd5e1" stroke-width="1.6"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon></svg>
+                                                    }
+                                                </span>
+                                            </div>
+                                            <div class="small text-muted mt-1">@aday.Istatistik.DegerlendirmeSayisi değerlendirme üzerinden</div>
+                                        }
+                                        else
+                                        {
+                                            <span class="badge bg-light text-secondary border">Yeni — Henüz Puanı Yok</span>
+                                        }
+                                    </td>
+                                }
+                            </tr>
+
+                            <!-- SATIR 3: TAMAMLANAN İŞ SAYISI -->
+                            <tr>
+                                <th class="tk-row-label">Tamamlanan İş</th>
+                                @foreach (var aday in Model.Adaylar)
+                                {
+                                    var colState = (aday.Durum == "Kabul Edildi" || aday.Durum == "Teslim Edildi" || aday.Durum == "Tamamlandı")
+                                        ? "is-accepted-col" : aday.Durum == "Reddedildi" ? "is-rejected-col" : "";
+
+                                    <td class="tk-col-cell @colState" data-teklif-id="@aday.TeklifId">
+                                        <span class="fs-5 fw-bold text-dark">@aday.Istatistik.TamamlananIsSayisi</span>
+                                        <span class="small text-muted ms-1">proje</span>
+                                    </td>
+                                }
+                            </tr>
+
+                            <!-- SATIR 4: TESLİM PERFORMANSI -->
+                            <tr>
+                                <th class="tk-row-label">Teslim Performansı</th>
+                                @foreach (var aday in Model.Adaylar)
+                                {
+                                    var colState = (aday.Durum == "Kabul Edildi" || aday.Durum == "Teslim Edildi" || aday.Durum == "Tamamlandı")
+                                        ? "is-accepted-col" : aday.Durum == "Reddedildi" ? "is-rejected-col" : "";
+
+                                    <td class="tk-col-cell @colState" data-teklif-id="@aday.TeklifId">
+                                        @if (aday.Istatistik.ZamanindaTeslimOrani.HasValue)
+                                        {
+                                            <div class="fw-bold text-dark">%@aday.Istatistik.ZamanindaTeslimOrani.Value zamanında</div>
+                                            <div class="tk-progress-mini">
+                                                <div class="tk-progress-fill" style="width: @aday.Istatistik.ZamanindaTeslimOrani.Value%;"></div>
+                                            </div>
+                                            <div class="small text-muted mt-1">
+                                                @aday.Istatistik.ZamanindaTeslimSayisi / @aday.Istatistik.OlculenTeslimSayisi teslim
+                                                @if (aday.Istatistik.ErkenTeslimSayisi > 0)
+                                                {
+                                                    <span>· ⚡ @aday.Istatistik.ErkenTeslimSayisi erken</span>
+                                                }
+                                            </div>
+                                        }
+                                        else
+                                        {
+                                            <span class="small text-muted fst-italic">Henüz ölçülen teslim yok</span>
+                                        }
+                                    </td>
+                                }
+                            </tr>
+
+                            <!-- SATIR 5: ÖNCEKİ İŞVEREN DEĞERLENDİRMELERİ -->
+                            <tr>
+                                <th class="tk-row-label">Önceki Değerlendirmeler</th>
+                                @foreach (var aday in Model.Adaylar)
+                                {
+                                    var colState = (aday.Durum == "Kabul Edildi" || aday.Durum == "Teslim Edildi" || aday.Durum == "Tamamlandı")
+                                        ? "is-accepted-col" : aday.Durum == "Reddedildi" ? "is-rejected-col" : "";
+                                    var yorumlar = aday.Istatistik.Yorumlar;
+
+                                    <td class="tk-col-cell @colState" data-teklif-id="@aday.TeklifId">
+                                        @if (!yorumlar.Any())
+                                        {
+                                            <span class="small text-muted fst-italic">Henüz işveren yorumu yok.</span>
+                                        }
+                                        else
+                                        {
+                                            foreach (var yorum in yorumlar.Take(2))
+                                            {
+                                                <div class="tk-review-item">
+                                                    <div class="d-flex align-items-center justify-content-between gap-2">
+                                                        <span class="tk-stars">
+                                                            @for (int i = 0; i < yorum.Puan; i++)
+                                                            {
+                                                                <svg width="12" height="12" viewBox="0 0 24 24" fill="#f59e0b" stroke="#d97706" stroke-width="1.2"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon></svg>
+                                                            }
+                                                            @for (int i = yorum.Puan; i < 5; i++)
+                                                            {
+                                                                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#cbd5e1" stroke-width="1.5"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon></svg>
+                                                            }
+                                                        </span>
+                                                        <strong class="small text-dark">@yorum.Puan / 5</strong>
+                                                    </div>
+                                                    @if (!string.IsNullOrWhiteSpace(yorum.Degerlendirme))
+                                                    {
+                                                        <p class="tk-review-text">"@yorum.Degerlendirme"</p>
+                                                    }
+                                                    <div class="tk-review-meta">
+                                                        @yorum.IlanBaslik · @yorum.IsverenAd
+                                                    </div>
+                                                </div>
+                                            }
+
+                                            @if (yorumlar.Count > 2)
+                                            {
+                                                <div class="collapse" id="more-reviews-@aday.TeklifId">
+                                                    @foreach (var yorum in yorumlar.Skip(2))
+                                                    {
+                                                        <div class="tk-review-item">
+                                                            <div class="d-flex align-items-center justify-content-between gap-2">
+                                                                <span class="tk-stars">
+                                                                    @for (int i = 0; i < yorum.Puan; i++)
+                                                                    {
+                                                                        <svg width="12" height="12" viewBox="0 0 24 24" fill="#f59e0b" stroke="#d97706" stroke-width="1.2"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon></svg>
+                                                                    }
+                                                                    @for (int i = yorum.Puan; i < 5; i++)
+                                                                    {
+                                                                        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#cbd5e1" stroke-width="1.5"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon></svg>
+                                                                    }
+                                                                </span>
+                                                                <strong class="small text-dark">@yorum.Puan / 5</strong>
+                                                            </div>
+                                                            @if (!string.IsNullOrWhiteSpace(yorum.Degerlendirme))
+                                                            {
+                                                                <p class="tk-review-text">"@yorum.Degerlendirme"</p>
+                                                            }
+                                                            <div class="tk-review-meta">
+                                                                @yorum.IlanBaslik · @yorum.IsverenAd
+                                                            </div>
+                                                        </div>
+                                                    }
+                                                </div>
+                                                <button type="button" class="tk-btn-more-reviews d-block mb-1" data-bs-toggle="collapse" data-bs-target="#more-reviews-@aday.TeklifId">
+                                                    Diğer yorumları göster (+@(yorumlar.Count - 2))
+                                                </button>
+                                            }
+
+                                            <a asp-page="/Freelancerlar/Details" asp-route-id="@aday.FreelancerId" class="small fw-semibold text-decoration-none">
+                                                Tüm profili incele &rarr;
+                                            </a>
+                                        }
+                                    </td>
+                                }
+                            </tr>
+
+                            <!-- SATIR 6: YETENEKLER -->
+                            <tr>
+                                <th class="tk-row-label">Yetenekler</th>
+                                @foreach (var aday in Model.Adaylar)
+                                {
+                                    var colState = (aday.Durum == "Kabul Edildi" || aday.Durum == "Teslim Edildi" || aday.Durum == "Tamamlandı")
+                                        ? "is-accepted-col" : aday.Durum == "Reddedildi" ? "is-rejected-col" : "";
+
+                                    <td class="tk-col-cell @colState" data-teklif-id="@aday.TeklifId">
+                                        @if (aday.Beceriler.Any())
+                                        {
+                                            foreach (var b in aday.Beceriler.Take(6))
+                                            {
+                                                <span class="tk-skill-pill">@b</span>
+                                            }
+                                            if (aday.Beceriler.Count > 6)
+                                            {
+                                                <span class="small text-muted fw-bold">+@(aday.Beceriler.Count - 6)</span>
+                                            }
+                                        }
+                                        else
+                                        {
+                                            <span class="small text-muted fst-italic">Belirtilmemiş</span>
+                                        }
+                                    </td>
+                                }
+                            </tr>
+
+                            <!-- SATIR 7: BU İLANA TEKLİF MESAJI -->
+                            <tr>
+                                <th class="tk-row-label">Teklif Mesajı</th>
+                                @foreach (var aday in Model.Adaylar)
+                                {
+                                    var colState = (aday.Durum == "Kabul Edildi" || aday.Durum == "Teslim Edildi" || aday.Durum == "Tamamlandı")
+                                        ? "is-accepted-col" : aday.Durum == "Reddedildi" ? "is-rejected-col" : "";
+
+                                    <td class="tk-col-cell @colState" data-teklif-id="@aday.TeklifId">
+                                        <p class="tk-quote">"@aday.Mesaj"</p>
+                                    </td>
+                                }
+                            </tr>
+
+                            <!-- SATIR 8: KARAR -->
+                            <tr>
+                                <th class="tk-row-label">Karar</th>
+                                @foreach (var aday in Model.Adaylar)
+                                {
+                                    var colState = (aday.Durum == "Kabul Edildi" || aday.Durum == "Teslim Edildi" || aday.Durum == "Tamamlandı")
+                                        ? "is-accepted-col" : aday.Durum == "Reddedildi" ? "is-rejected-col" : "";
+                                    var fiyatFmt = aday.Fiyat % 1 == 0
+                                        ? aday.Fiyat.ToString("N0", trCulture)
+                                        : aday.Fiyat.ToString("N2", trCulture);
+
+                                    <td class="tk-col-cell @colState" data-teklif-id="@aday.TeklifId">
+                                        @if (aday.Durum == "Bekliyor" && !Model.SeciliIlandaKabulVarMi)
+                                        {
+                                            <button type="button"
+                                                    class="tk-btn-accept tk-open-accept-modal"
+                                                    data-teklif-id="@aday.TeklifId"
+                                                    data-freelancer-name="@aday.AdSoyad"
+                                                    data-price-text="@fiyatFmt ₺"
+                                                    data-bs-toggle="modal"
+                                                    data-bs-target="#tkAcceptModal">
+                                                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.7" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg>
+                                                Bu Teklifi Kabul Et
+                                            </button>
+
+                                            <form method="post" asp-page-handler="Reddet">
+                                                <input type="hidden" name="teklifId" value="@aday.TeklifId" />
+                                                <button type="submit" class="tk-btn-reject">Reddet</button>
+                                            </form>
+                                        }
+                                        else if (aday.Durum == "Kabul Edildi" || aday.Durum == "Teslim Edildi" || aday.Durum == "Tamamlandı")
+                                        {
+                                            <a asp-page="/Teklifler/Index" class="tk-btn-manage">
+                                                Süreci Yönet &rarr;
+                                            </a>
+                                        }
+                                        else
+                                        {
+                                            <span class="small text-muted fw-semibold">
+                                                @(aday.Durum == "Reddedildi" ? "Bu teklif reddedildi" : "İşlem kapalı")
+                                            </span>
+                                        }
+                                    </td>
+                                }
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        }
+    }
+</div>
+
+<!-- ==================== KABUL ONAY MODALI ==================== -->
+<div class="modal fade" id="tkAcceptModal" tabindex="-1" aria-labelledby="tkAcceptModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content border-0 rounded-4 shadow">
+            <div class="modal-header border-0 pb-0">
+                <h5 class="modal-title fw-bold" id="tkAcceptModalLabel">Teklifi Kabul Et</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Kapat"></button>
+            </div>
+            <div class="modal-body">
+                <p class="mb-2">
+                    <strong id="tkModalName" class="text-dark"></strong> adlı freelancerın
+                    <strong id="tkModalPrice" class="text-success"></strong> tutarındaki teklifini kabul etmek üzeresiniz.
+                </p>
+                <div class="alert alert-warning small mb-0 rounded-3">
+                    Bu teklifi onayladığınızda iş süreci başlar ve aynı ilana yapılmış diğer bekleyen teklifler otomatik olarak reddedilir.
+                </div>
+            </div>
+            <div class="modal-footer border-0 pt-0">
+                <button type="button" class="btn btn-light fw-semibold" data-bs-dismiss="modal">Vazgeç</button>
+                <form method="post" asp-page-handler="KabulEt" class="m-0">
+                    <input type="hidden" name="teklifId" id="tkModalTeklifId" value="" />
+                    <button type="submit" class="btn btn-success fw-bold px-4">Evet, Kabul Et</button>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+
+@if (hasAdaylar)
+{
+    <script>
+        document.addEventListener("DOMContentLoaded", function () {
+            const table = document.getElementById("tkMatrixTable");
+            const sortSelect = document.getElementById("tkSortSelect");
+            const onlyPending = document.getElementById("tkOnlyPending");
+            const colToggles = Array.from(document.querySelectorAll(".tk-col-toggle"));
+            const visibleCountEl = document.getElementById("tkVisibleColCount");
+
+            function updateColumns() {
+                if (!table) return;
+                const headerCells = Array.from(table.querySelectorAll("thead th[data-teklif-id]"));
+                const onlyPendingChecked = !!(onlyPending && onlyPending.checked);
+
+                const checkedMap = {};
+                colToggles.forEach(function (chk) {
+                    checkedMap[chk.value] = chk.checked;
+                });
+
+                let visibleCount = 0;
+                headerCells.forEach(function (th) {
+                    const id = th.dataset.teklifId;
+                    const st = th.dataset.status || "";
+                    const isChecked = colToggles.length ? !!checkedMap[id] : true;
+                    const matchesPending = !onlyPendingChecked || st === "Bekliyor";
+                    const show = isChecked && matchesPending;
+
+                    if (show) visibleCount++;
+                    table.querySelectorAll("[data-teklif-id='" + id + "']").forEach(function (cell) {
+                        cell.classList.toggle("d-none", !show);
+                    });
+                });
+
+                if (visibleCountEl) visibleCountEl.textContent = visibleCount;
+            }
+
+            function sortColumns() {
+                if (!table || !sortSelect) return;
+                const mode = sortSelect.value;
+                const headerRow = table.querySelector("thead tr");
+                const headers = Array.from(headerRow.querySelectorAll("th[data-teklif-id]"));
+
+                headers.sort(function (a, b) {
+                    switch (mode) {
+                        case "price-asc":
+                            return parseFloat(a.dataset.price || "999999999") - parseFloat(b.dataset.price || "999999999");
+                        case "rating-desc":
+                            return parseFloat(b.dataset.rating || "-1") - parseFloat(a.dataset.rating || "-1");
+                        case "completed-desc":
+                            return parseInt(b.dataset.completed || "0", 10) - parseInt(a.dataset.completed || "0", 10);
+                        case "ontime-desc":
+                            return parseInt(b.dataset.ontime || "-1", 10) - parseInt(a.dataset.ontime || "-1", 10);
+                        default:
+                            return parseInt(a.dataset.order || "0", 10) - parseInt(b.dataset.order || "0", 10);
+                    }
+                });
+
+                const sortedIds = headers.map(function (h) { return h.dataset.teklifId; });
+                table.querySelectorAll("thead tr, tbody tr").forEach(function (row) {
+                    sortedIds.forEach(function (id) {
+                        const cell = row.querySelector("[data-teklif-id='" + id + "']");
+                        if (cell) row.appendChild(cell);
+                    });
+                });
+            }
+
+            sortSelect?.addEventListener("change", sortColumns);
+            onlyPending?.addEventListener("change", updateColumns);
+            colToggles.forEach(function (chk) {
+                chk.addEventListener("change", updateColumns);
+            });
+
+            // Kabul Et onay modalını seçilen adayla doldur
+            document.querySelectorAll(".tk-open-accept-modal").forEach(function (btn) {
+                btn.addEventListener("click", function () {
+                    const nameEl = document.getElementById("tkModalName");
+                    const priceEl = document.getElementById("tkModalPrice");
+                    const idInput = document.getElementById("tkModalTeklifId");
+
+                    if (nameEl) nameEl.textContent = btn.dataset.freelancerName || "";
+                    if (priceEl) priceEl.textContent = btn.dataset.priceText || "";
+                    if (idInput) idInput.value = btn.dataset.teklifId || "";
+                });
+            });
+
+            updateColumns();
+        });
+    </script>
+}

@@ -1,0 +1,43 @@
+@using Microsoft.AspNetCore.Identity
+@inject SignInManager<IdentityUser> SignInManager
+@inject UserManager<IdentityUser> UserManager
+
+<ul class="navbar-nav">
+@if (SignInManager.IsSignedIn(User))
+{
+    <li class="nav-item d-flex align-items-center me-2">
+        @if (User.IsInRole("Isveren"))
+        {
+            <a class="nav-link text-dark fw-bold border rounded-pill px-3 shadow-sm" asp-area="" asp-page="/Isverenler/Edit" title="Profilim">
+                👤 Profilim
+            </a>
+        }
+        else if (User.IsInRole("Freelancer"))
+        {
+            <a class="nav-link text-dark fw-bold border rounded-pill px-3 shadow-sm" asp-area="" asp-page="/Freelancerlar/Edit" title="Profilim">
+                👤 Profilim
+            </a>
+        }
+        else
+        {
+            <a class="nav-link text-dark fw-bold border rounded-pill px-3 shadow-sm" asp-area="Identity" asp-page="/Account/Manage/Index" title="Profilim">
+                👤 Profilim
+            </a>
+        }
+    </li>
+    <li class="nav-item d-flex align-items-center">
+        <form class="form-inline m-0" asp-area="Identity" asp-page="/Account/Logout" asp-route-returnUrl="@Url.Page("/", new { area = "" })" method="post">
+            <button type="submit" class="btn btn-outline-danger fw-bold rounded-pill px-3">Çıkış Yap</button>
+        </form>
+    </li>
+}
+else
+{
+    <li class="nav-item">
+        <a class="nav-link text-dark fw-bold" asp-area="Identity" asp-page="/Account/Register">Kayıt Ol</a>
+    </li>
+    <li class="nav-item">
+        <a class="nav-link text-primary fw-bold" asp-area="Identity" asp-page="/Account/Login">Giriş Yap</a>
+    </li>
+}
+</ul>

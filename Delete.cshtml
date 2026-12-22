@@ -1,0 +1,52 @@
+@page
+@model IsPlatformu.Pages_Ilanlar.DeleteModel
+
+@{
+    ViewData["Title"] = "İlanı Sil";
+}
+
+<div class="row justify-content-center mt-5 mb-5">
+    <div class="col-md-6 col-lg-5">
+        
+        <div class="card shadow-lg border-0 rounded-4 border-top border-danger border-4 text-center overflow-hidden">
+            <div class="card-body p-5">
+                
+                <!-- Dikkat İkonu -->
+                <div class="mb-4">
+                    <div class="d-inline-flex align-items-center justify-content-center bg-danger bg-opacity-10 text-danger rounded-circle" style="width: 80px; height: 80px;">
+                        <span class="fs-1 fw-bold">!</span>
+                    </div>
+                </div>
+
+                <h3 class="fw-bold text-dark mb-3">İlanı Silmek Üzeresiniz</h3>
+                <p class="text-muted mb-4">
+                    <strong>@Model.Ilan.Baslik</strong> başlıklı ilanı kalıcı olarak sileceksiniz. 
+                    Eğer bu ilana yapılmış başvurular varsa, onlar da ilanla birlikte sistemden silinecektir. Bu işlem geri alınamaz.
+                </p>
+                
+                <!-- İlan Kısa Özeti -->
+                <div class="bg-light rounded-3 p-3 mb-5 border">
+                    <div class="row text-center">
+                        <div class="col-6 border-end">
+                            <small class="text-muted d-block fw-bold mb-1">Bütçe</small>
+                            <span class="fw-bold text-dark fs-5">@Model.Ilan.Butce ₺</span>
+                        </div>
+                        <div class="col-6">
+                            <small class="text-muted d-block fw-bold mb-1">Süre</small>
+                            <span class="fw-bold text-dark fs-5">@Model.Ilan.Sure Gün</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Aksiyon Butonları -->
+                <form method="post" class="d-flex gap-3 justify-content-center">
+                    <input type="hidden" asp-for="Ilan.Id" />
+                    <a asp-page="./Ilanlarim" class="btn btn-outline-secondary fw-bold rounded-pill px-4 shadow-sm w-50 py-2">Vazgeç</a>
+                    <button type="submit" class="btn btn-danger fw-bold rounded-pill px-4 shadow-sm w-50 py-2">Evet, İlanı Sil</button>
+                </form>
+
+            </div>
+        </div>
+
+    </div>
+</div>

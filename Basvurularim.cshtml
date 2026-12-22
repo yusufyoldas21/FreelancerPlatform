@@ -1,0 +1,2025 @@
+@page
+@model IsPlatformu.Pages.Teklifler.BasvurularimModel
+@{
+    ViewData["Title"] = "Başvurularım";
+    var trCulture = new System.Globalization.CultureInfo("tr-TR");
+    var invCulture = System.Globalization.CultureInfo.InvariantCulture;
+
+    var hasTeklifler = Model.Teklifler != null && Model.Teklifler.Any();
+    var toplamBasvuru = 0;
+    var bekleyenSayisi = 0;
+    var kabulSayisi = 0;
+    var teslimSayisi = 0;
+    var tamamlananSayisi = 0;
+    var reddedilenSayisi = 0;
+    decimal kabulToplamTutar = 0m;
+    var puanSayisi = 0;
+    var puanToplam = 0;
+
+    if (hasTeklifler)
+    {
+        foreach (var t in Model.Teklifler!)
+        {
+            toplamBasvuru++;
+            decimal fVal = 0m;
+            decimal.TryParse(Convert.ToString(t.Fiyat, invCulture), System.Globalization.NumberStyles.Any, invCulture, out fVal);
+
+            if (t.Durum == "Kabul Edildi")
+            {
+                kabulSayisi++;
+                kabulToplamTutar += fVal;
+            }
+            else if (t.Durum == "Teslim Edildi")
+            {
+                teslimSayisi++;
+                kabulToplamTutar += fVal;
+            }
+            else if (t.Durum == "Tamamlandı")
+            {
+                tamamlananSayisi++;
+                kabulToplamTutar += fVal;
+            }
+            else if (t.Durum == "Reddedildi")
+            {
+                reddedilenSayisi++;
+            }
+            else
+            {
+                bekleyenSayisi++;
+            }
+
+            if (t.Puan.HasValue)
+            {
+                puanSayisi++;
+                puanToplam += t.Puan.Value;
+            }
+        }
+    }
+
+    var ortPuan = puanSayisi > 0 ? (double)puanToplam / puanSayisi : 0.0;
+    var durumMesaji = TempData["DurumMesaji"] as string;
+
+    var avatarRenkleri = new[]
+    {
+        "linear-gradient(135deg, #4f46e5 0%, #7c3aed 100%)",
+        "linear-gradient(135deg, #047857 0%, #10b981 100%)",
+        "linear-gradient(135deg, #0284c7 0%, #38bdf8 100%)",
+        "linear-gradient(135deg, #d97706 0%, #f59e0b 100%)",
+        "linear-gradient(135deg, #be123c 0%, #f43f5e 100%)"
+    };
+}
+
+<style>
+    /* =========================================================
+       İş Platformu - Başvurularım Özel Stilleri (.bs-* izole alan)
+       ========================================================= */
+    .bs-wrapper {
+        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+        color: #0f172a;
+        padding-bottom: 2.5rem;
+    }
+
+    /* ---------------- Bildirim Şeridi ---------------- */
+    .bs-toast-alert {
+        display: flex;
+        align-items: center;
+        gap: 0.65rem;
+        background-color: #ecfdf5;
+        border: 1px solid #a7f3d0;
+        color: #065f46;
+        border-radius: 1rem;
+        padding: 0.9rem 1.2rem;
+        margin-bottom: 1.25rem;
+        font-size: 0.92rem;
+        font-weight: 700;
+        box-shadow: 0 6px 18px rgba(5, 150, 105, 0.1);
+    }
+
+    /* ---------------- Üst Hero Başlık ---------------- */
+    .bs-hero {
+        position: relative;
+        overflow: hidden;
+        background: linear-gradient(135deg, #0f172a 0%, #1e1b4b 48%, #4338ca 100%);
+        color: #ffffff;
+        border-radius: 1.4rem;
+        padding: 2.35rem 2.25rem;
+        margin-bottom: 1.5rem;
+        box-shadow: 0 20px 44px rgba(30, 27, 75, 0.2);
+    }
+
+    .bs-hero::before {
+        content: "";
+        position: absolute;
+        top: -110px;
+        right: -80px;
+        width: 340px;
+        height: 340px;
+        border-radius: 50%;
+        background: radial-gradient(circle, rgba(129, 140, 248, 0.35) 0%, rgba(129, 140, 248, 0) 70%);
+        pointer-events: none;
+    }
+
+    .bs-hero::after {
+        content: "";
+        position: absolute;
+        bottom: -120px;
+        left: -60px;
+        width: 280px;
+        height: 280px;
+        border-radius: 50%;
+        background: radial-gradient(circle, rgba(16, 185, 129, 0.22) 0%, rgba(16, 185, 129, 0) 70%);
+        pointer-events: none;
+    }
+
+    .bs-hero-inner {
+        position: relative;
+        z-index: 2;
+    }
+
+    .bs-eyebrow {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.5rem;
+        background: rgba(255, 255, 255, 0.12);
+        border: 1px solid rgba(255, 255, 255, 0.22);
+        color: #e0e7ff;
+        font-size: 0.8rem;
+        font-weight: 700;
+        padding: 0.36rem 0.85rem;
+        border-radius: 999px;
+        margin-bottom: 0.9rem;
+    }
+
+    .bs-pulse-dot {
+        width: 8px;
+        height: 8px;
+        border-radius: 50%;
+        background-color: #34d399;
+        animation: bsPulse 2.2s ease-in-out infinite;
+    }
+
+    @@keyframes bsPulse {
+        0%, 100% { box-shadow: 0 0 0 0 rgba(52, 211, 153, 0.55); }
+        50% { box-shadow: 0 0 0 6px rgba(52, 211, 153, 0); }
+    }
+
+    .bs-hero-title {
+        font-size: clamp(1.7rem, 3.1vw, 2.4rem);
+        font-weight: 800;
+        letter-spacing: -0.03em;
+        color: #ffffff;
+        margin-bottom: 0.5rem;
+    }
+
+    .bs-hero-subtitle {
+        color: #dbeafe;
+        font-size: 1rem;
+        line-height: 1.6;
+        max-width: 590px;
+        margin-bottom: 0;
+    }
+
+    .bs-btn-white {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 0.45rem;
+        background-color: #ffffff;
+        color: #1e1b4b;
+        font-weight: 700;
+        font-size: 0.92rem;
+        padding: 0.72rem 1.35rem;
+        border-radius: 0.8rem;
+        border: 1px solid #ffffff;
+        text-decoration: none;
+        box-shadow: 0 10px 24px rgba(15, 23, 42, 0.2);
+        transition: transform 0.18s ease, background-color 0.18s ease;
+    }
+
+    .bs-btn-white:hover {
+        color: #312e81;
+        background-color: #f8fafc;
+        transform: translateY(-2px);
+    }
+
+    /* ---------------- KPI Özet Kartları ---------------- */
+    .bs-kpi-card {
+        background-color: #ffffff;
+        border: 1px solid #e2e8f0;
+        border-radius: 1.15rem;
+        padding: 1.2rem 1.25rem;
+        height: 100%;
+        display: flex;
+        align-items: flex-start;
+        gap: 0.9rem;
+        box-shadow: 0 4px 14px rgba(15, 23, 42, 0.03);
+        transition: transform 0.2s ease, box-shadow 0.2s ease, border-color 0.2s ease;
+    }
+
+    .bs-kpi-card:hover {
+        transform: translateY(-3px);
+        border-color: #c7d2fe;
+        box-shadow: 0 14px 28px rgba(15, 23, 42, 0.07);
+    }
+
+    .bs-kpi-icon {
+        width: 46px;
+        height: 46px;
+        border-radius: 0.85rem;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        flex-shrink: 0;
+    }
+
+    .bs-bg-indigo { background-color: #eef2ff; color: #4f46e5; }
+    .bs-bg-amber { background-color: #fffbeb; color: #d97706; }
+    .bs-bg-emerald { background-color: #ecfdf5; color: #059669; }
+    .bs-bg-sky { background-color: #f0f9ff; color: #0284c7; }
+    .bs-bg-rose { background-color: #fff1f2; color: #e11d48; }
+
+    .bs-kpi-body {
+        min-width: 0;
+        flex: 1;
+    }
+
+    .bs-kpi-label {
+        font-size: 0.75rem;
+        font-weight: 700;
+        text-transform: uppercase;
+        letter-spacing: 0.04em;
+        color: #64748b;
+        margin-bottom: 0.22rem;
+    }
+
+    .bs-kpi-value {
+        font-size: 1.5rem;
+        font-weight: 800;
+        color: #0f172a;
+        letter-spacing: -0.025em;
+        line-height: 1.12;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+
+    .bs-kpi-sub {
+        font-size: 0.78rem;
+        color: #64748b;
+        margin-top: 0.28rem;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+
+    /* ---------------- Filtre & Arama Çubuğu ---------------- */
+    .bs-toolbar {
+        background-color: #ffffff;
+        border: 1px solid #e2e8f0;
+        border-radius: 1.2rem;
+        padding: 1.15rem 1.25rem;
+        margin-bottom: 1rem;
+        box-shadow: 0 6px 20px rgba(15, 23, 42, 0.04);
+    }
+
+    .bs-filter-row {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.45rem;
+        margin-bottom: 0.95rem;
+        padding-bottom: 0.95rem;
+        border-bottom: 1px solid #f1f5f9;
+    }
+
+    .bs-filter-pill {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.42rem;
+        border: 1px solid #e2e8f0;
+        background-color: #f8fafc;
+        color: #475569;
+        font-size: 0.83rem;
+        font-weight: 700;
+        padding: 0.42rem 0.9rem;
+        border-radius: 999px;
+        cursor: pointer;
+        transition: all 0.16s ease;
+    }
+
+    .bs-filter-pill:hover {
+        border-color: #a5b4fc;
+        background-color: #eef2ff;
+        color: #3730a3;
+    }
+
+    .bs-filter-pill.active {
+        background-color: #4f46e5;
+        border-color: #4f46e5;
+        color: #ffffff;
+        box-shadow: 0 4px 12px rgba(79, 70, 229, 0.25);
+    }
+
+    .bs-pill-count {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        min-width: 20px;
+        height: 20px;
+        padding: 0 0.35rem;
+        border-radius: 999px;
+        font-size: 0.72rem;
+        font-weight: 800;
+        background-color: #e2e8f0;
+        color: #334155;
+    }
+
+    .bs-filter-pill.active .bs-pill-count {
+        background-color: rgba(255, 255, 255, 0.24);
+        color: #ffffff;
+    }
+
+    .bs-search-wrap {
+        position: relative;
+    }
+
+    .bs-search-icon {
+        position: absolute;
+        left: 0.9rem;
+        top: 50%;
+        transform: translateY(-50%);
+        color: #64748b;
+        pointer-events: none;
+    }
+
+    .bs-search-input {
+        width: 100%;
+        padding: 0.62rem 2.4rem 0.62rem 2.5rem;
+        border: 1px solid #cbd5e1;
+        border-radius: 0.75rem;
+        font-size: 0.91rem;
+        color: #0f172a;
+        background-color: #f8fafc;
+        transition: all 0.16s ease;
+    }
+
+    .bs-search-input:focus {
+        outline: none;
+        border-color: #4f46e5;
+        background-color: #ffffff;
+        box-shadow: 0 0 0 0.2rem rgba(79, 70, 229, 0.14);
+    }
+
+    .bs-search-clear {
+        position: absolute;
+        right: 0.6rem;
+        top: 50%;
+        transform: translateY(-50%);
+        border: none;
+        background: #e2e8f0;
+        color: #475569;
+        width: 22px;
+        height: 22px;
+        border-radius: 50%;
+        font-size: 0.85rem;
+        line-height: 1;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        cursor: pointer;
+    }
+
+    .bs-select {
+        border: 1px solid #cbd5e1;
+        border-radius: 0.75rem;
+        padding: 0.62rem 0.9rem;
+        font-size: 0.9rem;
+        color: #0f172a;
+        background-color: #f8fafc;
+        font-weight: 500;
+        width: 100%;
+        cursor: pointer;
+    }
+
+    .bs-select:focus {
+        outline: none;
+        border-color: #4f46e5;
+        background-color: #ffffff;
+        box-shadow: 0 0 0 0.2rem rgba(79, 70, 229, 0.14);
+    }
+
+    .bs-result-meta {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        flex-wrap: wrap;
+        gap: 0.5rem;
+        margin-bottom: 1rem;
+        padding: 0 0.2rem;
+    }
+
+    .bs-reset-link {
+        background: none;
+        border: none;
+        padding: 0;
+        font-size: 0.84rem;
+        font-weight: 700;
+        color: #4f46e5;
+        cursor: pointer;
+        text-decoration: underline;
+    }
+
+    /* ---------------- Teklif Kartları ---------------- */
+    .bs-card {
+        background-color: #ffffff;
+        border: 1px solid #e2e8f0;
+        border-left: 5px solid #f59e0b;
+        border-radius: 1.2rem;
+        padding: 1.45rem 1.55rem;
+        box-shadow: 0 4px 16px rgba(15, 23, 42, 0.035);
+        transition: transform 0.2s ease, box-shadow 0.2s ease, border-color 0.2s ease;
+    }
+
+    .bs-card:hover {
+        transform: translateY(-2px);
+        box-shadow: 0 14px 30px rgba(15, 23, 42, 0.07);
+    }
+
+    .bs-card.bs-status-pending { border-left-color: #f59e0b; }
+    .bs-card.bs-status-accepted { border-left-color: #059669; }
+    .bs-card.bs-status-delivered { border-left-color: #4f46e5; }
+    .bs-card.bs-status-completed { border-left-color: #0284c7; }
+    .bs-card.bs-status-rejected { border-left-color: #e11d48; }
+
+    .bs-card-top {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        flex-wrap: wrap;
+        gap: 0.75rem;
+        padding-bottom: 1rem;
+        margin-bottom: 1.1rem;
+        border-bottom: 1px solid #f1f5f9;
+    }
+
+    .bs-employer-info {
+        display: flex;
+        align-items: center;
+        gap: 0.65rem;
+        min-width: 0;
+    }
+
+    .bs-avatar {
+        width: 38px;
+        height: 38px;
+        border-radius: 0.75rem;
+        color: #ffffff;
+        font-weight: 800;
+        font-size: 0.82rem;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        flex-shrink: 0;
+        box-shadow: 0 4px 10px rgba(15, 23, 42, 0.14);
+    }
+
+    .bs-employer-label {
+        font-size: 0.68rem;
+        color: #64748b;
+        font-weight: 700;
+        text-transform: uppercase;
+        letter-spacing: 0.04em;
+        line-height: 1.1;
+    }
+
+    .bs-employer-link {
+        font-size: 0.9rem;
+        font-weight: 700;
+        color: #0f172a;
+        text-decoration: none;
+    }
+
+    .bs-employer-link:hover {
+        color: #4f46e5;
+    }
+
+    .bs-rating-badge {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.22rem;
+        background-color: #fffbeb;
+        color: #b45309;
+        border: 1px solid #fde68a;
+        font-size: 0.74rem;
+        font-weight: 800;
+        padding: 0.2rem 0.52rem;
+        border-radius: 999px;
+    }
+
+    .bs-new-badge {
+        display: inline-flex;
+        align-items: center;
+        background-color: #f1f5f9;
+        color: #64748b;
+        border: 1px solid #e2e8f0;
+        font-size: 0.7rem;
+        font-weight: 700;
+        padding: 0.18rem 0.52rem;
+        border-radius: 999px;
+    }
+
+    .bs-status-badge {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.38rem;
+        padding: 0.42rem 0.9rem;
+        border-radius: 999px;
+        font-size: 0.82rem;
+        font-weight: 800;
+        border: 1px solid transparent;
+    }
+
+    .bs-badge-pending { background-color: #fffbeb; color: #b45309; border-color: #fde68a; }
+    .bs-badge-accepted { background-color: #ecfdf5; color: #065f46; border-color: #a7f3d0; }
+    .bs-badge-delivered { background-color: #eef2ff; color: #3730a3; border-color: #c7d2fe; }
+    .bs-badge-completed { background-color: #f0f9ff; color: #075985; border-color: #bae6fd; }
+    .bs-badge-rejected { background-color: #fff1f2; color: #be123c; border-color: #fecdd3; }
+
+    /* ---------------- Kart Ana İçerik ---------------- */
+    .bs-job-title {
+        font-size: 1.2rem;
+        font-weight: 800;
+        letter-spacing: -0.02em;
+        line-height: 1.32;
+        margin-bottom: 0.65rem;
+    }
+
+    .bs-job-title a {
+        color: #0f172a;
+        text-decoration: none;
+        transition: color 0.16s ease;
+    }
+
+    .bs-job-title a:hover {
+        color: #4f46e5;
+    }
+
+    .bs-msg-quote {
+        background-color: #f8fafc;
+        border: 1px solid #e2e8f0;
+        border-left: 3px solid #94a3b8;
+        border-radius: 0.65rem;
+        padding: 0.65rem 0.9rem;
+        color: #475569;
+        font-size: 0.9rem;
+        line-height: 1.5;
+        font-style: italic;
+        margin-bottom: 0.9rem;
+        display: -webkit-box;
+        -webkit-line-clamp: 2;
+        -webkit-box-orient: vertical;
+        overflow: hidden;
+    }
+
+    /* 4 Adımlı Süreç Göstergesi */
+    .bs-stepper {
+        display: flex;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 0.36rem;
+        font-size: 0.73rem;
+        font-weight: 700;
+    }
+
+    .bs-step {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.28rem;
+        padding: 0.22rem 0.56rem;
+        border-radius: 999px;
+        background-color: #f1f5f9;
+        color: #94a3b8;
+    }
+
+    .bs-step.done {
+        background-color: #ecfdf5;
+        color: #047857;
+    }
+
+    .bs-step.current {
+        background-color: #eef2ff;
+        color: #4f46e5;
+        border: 1px solid #c7d2fe;
+    }
+
+    .bs-step-arrow {
+        color: #cbd5e1;
+        font-weight: 700;
+    }
+
+    /* Teklif Fiyat Kutusu */
+    .bs-price-panel {
+        background: linear-gradient(135deg, #f8faff 0%, #eef2ff 100%);
+        border: 1px solid #e0e7ff;
+        border-radius: 1rem;
+        padding: 1rem 1.15rem;
+        text-align: center;
+        display: flex;
+        flex-direction: column;
+        justify-content: center;
+        height: 100%;
+    }
+
+    .bs-price-label {
+        font-size: 0.72rem;
+        font-weight: 700;
+        text-transform: uppercase;
+        letter-spacing: 0.05em;
+        color: #4f46e5;
+        margin-bottom: 0.2rem;
+    }
+
+    .bs-price-val {
+        font-size: 1.5rem;
+        font-weight: 800;
+        color: #1e1b4b;
+        letter-spacing: -0.025em;
+        line-height: 1.15;
+    }
+
+    .bs-btn-edit {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 0.4rem;
+        margin-top: 0.75rem;
+        width: 100%;
+        background-color: #ffffff;
+        color: #4f46e5;
+        border: 1px solid #c7d2fe;
+        border-radius: 0.7rem;
+        padding: 0.48rem 0.9rem;
+        font-size: 0.84rem;
+        font-weight: 700;
+        cursor: pointer;
+        transition: all 0.16s ease;
+    }
+
+    .bs-btn-edit:hover {
+        background-color: #4f46e5;
+        border-color: #4f46e5;
+        color: #ffffff;
+    }
+
+    .bs-btn-detail {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 0.35rem;
+        margin-top: 0.65rem;
+        width: 100%;
+        background-color: #ffffff;
+        color: #334155;
+        border: 1px solid #cbd5e1;
+        border-radius: 0.7rem;
+        padding: 0.45rem 0.85rem;
+        font-size: 0.82rem;
+        font-weight: 700;
+        text-decoration: none;
+        transition: all 0.16s ease;
+    }
+
+    .bs-btn-detail:hover {
+        border-color: #818cf8;
+        color: #312e81;
+        background-color: #f8fafc;
+    }
+
+    /* ---------------- Teslim Geri Sayım & İşi Teslim Et Kutusu ---------------- */
+    .bs-countdown {
+        margin-top: 1.15rem;
+        padding: 1.1rem 1.25rem;
+        border-radius: 0.95rem;
+        background-color: #ecfdf5;
+        border: 1px solid #a7f3d0;
+    }
+
+    .bs-countdown.overdue {
+        background-color: #fff1f2;
+        border-color: #fecdd3;
+    }
+
+    .bs-countdown-head {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        flex-wrap: wrap;
+        gap: 0.75rem;
+    }
+
+    .bs-countdown-title {
+        font-size: 0.94rem;
+        font-weight: 800;
+        color: #065f46;
+        display: flex;
+        align-items: center;
+        gap: 0.45rem;
+        margin-bottom: 0.18rem;
+    }
+
+    .bs-countdown.overdue .bs-countdown-title {
+        color: #be123c;
+    }
+
+    .bs-countdown-meta {
+        font-size: 0.8rem;
+        color: #047857;
+    }
+
+    .bs-countdown.overdue .bs-countdown-meta {
+        color: #9f1239;
+    }
+
+    .bs-countdown-badge {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.42rem;
+        padding: 0.5rem 0.95rem;
+        border-radius: 0.75rem;
+        font-size: 0.9rem;
+        font-weight: 800;
+        background-color: #047857;
+        color: #ffffff;
+        box-shadow: 0 4px 12px rgba(4, 120, 87, 0.24);
+    }
+
+    .bs-countdown.overdue .bs-countdown-badge {
+        background-color: #e11d48;
+        box-shadow: 0 4px 12px rgba(225, 29, 72, 0.24);
+    }
+
+    .bs-progress-track {
+        height: 8px;
+        background-color: rgba(6, 95, 70, 0.14);
+        border-radius: 999px;
+        overflow: hidden;
+        margin-top: 0.85rem;
+    }
+
+    .bs-countdown.overdue .bs-progress-track {
+        background-color: rgba(190, 18, 60, 0.16);
+    }
+
+    .bs-progress-fill {
+        height: 100%;
+        border-radius: 999px;
+        background: linear-gradient(90deg, #059669 0%, #34d399 100%);
+    }
+
+    .bs-countdown.overdue .bs-progress-fill {
+        background: linear-gradient(90deg, #e11d48 0%, #fb7185 100%);
+    }
+
+    .bs-deliver-toggle {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 0.48rem;
+        width: 100%;
+        margin-top: 0.95rem;
+        padding: 0.68rem 1.1rem;
+        border-radius: 0.78rem;
+        background-color: #047857;
+        border: 1px solid #047857;
+        color: #ffffff;
+        font-size: 0.9rem;
+        font-weight: 800;
+        cursor: pointer;
+        box-shadow: 0 5px 14px rgba(4, 120, 87, 0.22);
+        transition: all 0.16s ease;
+    }
+
+    .bs-deliver-toggle:hover {
+        background-color: #065f46;
+        border-color: #065f46;
+        transform: translateY(-1px);
+    }
+
+    .bs-countdown.overdue .bs-deliver-toggle {
+        background-color: #be123c;
+        border-color: #be123c;
+        box-shadow: 0 5px 14px rgba(190, 18, 60, 0.22);
+    }
+
+    .bs-countdown.overdue .bs-deliver-toggle:hover {
+        background-color: #9f1239;
+        border-color: #9f1239;
+    }
+
+    .bs-deliver-box {
+        margin-top: 0.85rem;
+        background-color: #ffffff;
+        border: 1px solid #a7f3d0;
+        border-radius: 0.88rem;
+        padding: 1.05rem 1.1rem;
+        box-shadow: 0 6px 18px rgba(4, 120, 87, 0.08);
+    }
+
+    .bs-countdown.overdue .bs-deliver-box {
+        border-color: #fecdd3;
+        box-shadow: 0 6px 18px rgba(190, 18, 60, 0.08);
+    }
+
+    /* ---------------- Teslim Edildi Paneli ---------------- */
+    .bs-delivered-panel {
+        margin-top: 1.15rem;
+        padding: 1.15rem 1.25rem;
+        border-radius: 0.95rem;
+        background: linear-gradient(135deg, #eef2ff 0%, #f8fafc 100%);
+        border: 1px solid #c7d2fe;
+    }
+
+    .bs-delivered-title {
+        display: flex;
+        align-items: center;
+        gap: 0.45rem;
+        font-size: 0.95rem;
+        font-weight: 800;
+        color: #312e81;
+        margin-bottom: 0.2rem;
+    }
+
+    .bs-early-badge {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.3rem;
+        background-color: #ecfdf5;
+        color: #065f46;
+        border: 1px solid #a7f3d0;
+        font-size: 0.75rem;
+        font-weight: 800;
+        padding: 0.26rem 0.65rem;
+        border-radius: 999px;
+    }
+
+    .bs-delivered-note {
+        margin-top: 0.75rem;
+        background-color: #ffffff;
+        border: 1px solid #e0e7ff;
+        border-left: 3px solid #4f46e5;
+        border-radius: 0.65rem;
+        padding: 0.65rem 0.9rem;
+        font-size: 0.87rem;
+        color: #334155;
+        font-style: italic;
+        white-space: pre-wrap;
+        word-break: break-word;
+    }
+
+    /* ---------------- Değerlendirme Kartları ---------------- */
+    .bs-delivery-mini {
+        margin-top: 1rem;
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 0.5rem;
+        padding: 0.6rem 0.9rem;
+        background-color: #f8fafc;
+        border: 1px solid #e2e8f0;
+        border-radius: 0.75rem;
+        font-size: 0.8rem;
+        color: #475569;
+    }
+
+    .bs-eval-card {
+        padding: 1.15rem 1.25rem;
+        border-radius: 0.95rem;
+        height: 100%;
+        border: 1px solid transparent;
+    }
+
+    .bs-eval-employer {
+        background-color: #f0f9ff;
+        border-color: #bae6fd;
+    }
+
+    .bs-eval-received {
+        background-color: #ecfdf5;
+        border-color: #a7f3d0;
+    }
+
+    .bs-eval-title {
+        font-size: 0.92rem;
+        font-weight: 800;
+        display: flex;
+        align-items: center;
+        gap: 0.45rem;
+        margin-bottom: 0.75rem;
+    }
+
+    .bs-eval-employer .bs-eval-title { color: #0369a1; }
+    .bs-eval-received .bs-eval-title { color: #047857; }
+
+    .bs-stars {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.14rem;
+    }
+
+    .bs-score-pill {
+        display: inline-flex;
+        align-items: center;
+        font-size: 0.8rem;
+        font-weight: 800;
+        color: #0f172a;
+        background-color: #ffffff;
+        border: 1px solid #e2e8f0;
+        border-radius: 999px;
+        padding: 0.16rem 0.58rem;
+    }
+
+    .bs-eval-quote {
+        background-color: #ffffff;
+        border: 1px solid rgba(15, 23, 42, 0.08);
+        border-radius: 0.65rem;
+        padding: 0.65rem 0.85rem;
+        font-size: 0.88rem;
+        color: #334155;
+        font-style: italic;
+        margin: 0.65rem 0 0;
+        line-height: 1.5;
+        white-space: pre-wrap;
+        word-break: break-word;
+    }
+
+    .bs-btn-rate {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 0.45rem;
+        width: 100%;
+        padding: 0.62rem 1rem;
+        border-radius: 0.75rem;
+        background-color: #ffffff;
+        color: #0369a1;
+        border: 1px solid #7dd3fc;
+        font-size: 0.86rem;
+        font-weight: 700;
+        cursor: pointer;
+        transition: all 0.16s ease;
+    }
+
+    .bs-btn-rate:hover {
+        background-color: #0284c7;
+        border-color: #0284c7;
+        color: #ffffff;
+    }
+
+    .bs-eval-form-box {
+        background-color: #ffffff;
+        border: 1px solid #bae6fd;
+        border-radius: 0.85rem;
+        padding: 1rem;
+        margin-top: 0.8rem;
+        box-shadow: 0 6px 16px rgba(2, 132, 199, 0.08);
+    }
+
+    .bs-star-picker {
+        display: flex;
+        align-items: center;
+        gap: 0.35rem;
+        margin-bottom: 0.55rem;
+    }
+
+    .bs-star-btn {
+        background: none;
+        border: none;
+        padding: 0.15rem;
+        cursor: pointer;
+        line-height: 1;
+        transition: transform 0.12s ease;
+    }
+
+    .bs-star-btn:hover {
+        transform: scale(1.16);
+    }
+
+    .bs-star-label {
+        font-size: 0.78rem;
+        font-weight: 700;
+        color: #475569;
+        margin-left: 0.35rem;
+    }
+
+    /* ---------------- Düzenleme Form Alanı ---------------- */
+    .bs-edit-panel {
+        margin-top: 1.1rem;
+        padding: 1.1rem 1.2rem;
+        border-radius: 0.95rem;
+        background-color: #f8faff;
+        border: 1px solid #c7d2fe;
+    }
+
+    .bs-form-label {
+        font-size: 0.78rem;
+        font-weight: 700;
+        color: #334155;
+        margin-bottom: 0.32rem;
+        display: block;
+    }
+
+    .bs-form-control {
+        width: 100%;
+        padding: 0.56rem 0.8rem;
+        border: 1px solid #cbd5e1;
+        border-radius: 0.65rem;
+        font-size: 0.9rem;
+        background-color: #ffffff;
+        color: #0f172a;
+        transition: border-color 0.16s ease, box-shadow 0.16s ease;
+    }
+
+    .bs-form-control:focus {
+        outline: none;
+        border-color: #4f46e5;
+        box-shadow: 0 0 0 0.18rem rgba(79, 70, 229, 0.15);
+    }
+
+    .bs-btn-save {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 0.38rem;
+        background-color: #047857;
+        color: #ffffff;
+        border: 1px solid #047857;
+        border-radius: 0.65rem;
+        padding: 0.58rem 1rem;
+        font-size: 0.88rem;
+        font-weight: 700;
+        cursor: pointer;
+        transition: all 0.16s ease;
+    }
+
+    .bs-btn-save:hover {
+        background-color: #065f46;
+        border-color: #065f46;
+    }
+
+    .bs-btn-cancel {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        background-color: #ffffff;
+        color: #475569;
+        border: 1px solid #cbd5e1;
+        border-radius: 0.65rem;
+        padding: 0.58rem 0.9rem;
+        font-size: 0.86rem;
+        font-weight: 700;
+        cursor: pointer;
+    }
+
+    .bs-btn-cancel:hover {
+        background-color: #f1f5f9;
+        color: #0f172a;
+    }
+
+    .bs-btn-submit-info {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 0.4rem;
+        width: 100%;
+        background-color: #0284c7;
+        color: #ffffff;
+        border: 1px solid #0284c7;
+        border-radius: 0.65rem;
+        padding: 0.58rem 1rem;
+        font-size: 0.88rem;
+        font-weight: 700;
+        cursor: pointer;
+        transition: all 0.16s ease;
+    }
+
+    .bs-btn-submit-info:hover {
+        background-color: #0369a1;
+        border-color: #0369a1;
+    }
+
+    /* ---------------- Boş Durum ---------------- */
+    .bs-empty-card {
+        background-color: #ffffff;
+        border: 1px dashed #cbd5e1;
+        border-radius: 1.35rem;
+        padding: 3.5rem 1.75rem;
+        text-align: center;
+        box-shadow: 0 6px 20px rgba(15, 23, 42, 0.03);
+    }
+
+    .bs-empty-icon {
+        width: 68px;
+        height: 68px;
+        border-radius: 1.15rem;
+        background-color: #eef2ff;
+        color: #4f46e5;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        margin-bottom: 1.15rem;
+    }
+
+    .bs-btn-primary {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 0.45rem;
+        background-color: #4f46e5;
+        color: #ffffff;
+        font-weight: 700;
+        font-size: 0.92rem;
+        padding: 0.72rem 1.5rem;
+        border-radius: 0.8rem;
+        border: 1px solid #4f46e5;
+        text-decoration: none;
+        cursor: pointer;
+        box-shadow: 0 6px 16px rgba(79, 70, 229, 0.24);
+        transition: all 0.18s ease;
+    }
+
+    .bs-btn-primary:hover {
+        background-color: #4338ca;
+        color: #ffffff;
+        transform: translateY(-2px);
+    }
+
+    @@media (max-width: 991.98px) {
+        .bs-hero {
+            padding: 1.9rem 1.5rem;
+        }
+    }
+
+    @@media (max-width: 575.98px) {
+        .bs-hero {
+            padding: 1.6rem 1.2rem;
+            border-radius: 1.1rem;
+        }
+        .bs-card {
+            padding: 1.15rem;
+        }
+        .bs-kpi-value {
+            font-size: 1.28rem;
+        }
+    }
+
+    @@media (prefers-reduced-motion: reduce) {
+        .bs-pulse-dot,
+        .bs-card,
+        .bs-kpi-card,
+        .bs-btn-white,
+        .bs-btn-primary,
+        .bs-btn-edit,
+        .bs-btn-rate,
+        .bs-deliver-toggle {
+            animation: none !important;
+            transition: none !important;
+        }
+    }
+</style>
+
+<div class="bs-wrapper">
+
+    <!-- ==================== 1. HERO BAŞLIK ==================== -->
+    <section class="bs-hero">
+        <div class="bs-hero-inner">
+            <div class="row align-items-center g-3">
+                <div class="col-lg-8">
+                    <div class="bs-eyebrow">
+                        <span class="bs-pulse-dot"></span>
+                        Başvuru &amp; Teklif Takibi
+                    </div>
+                    <h1 class="bs-hero-title">Verdiğim Teklifler</h1>
+                    <p class="bs-hero-subtitle">
+                        İş ilanlarına yaptığınız başvuruların güncel durumunu takip edin, bitirdiğiniz işleri
+                        teslim edin ve tamamlanan projelerde karşılıklı değerlendirme yapın.
+                    </p>
+                </div>
+                <div class="col-lg-4 text-lg-end">
+                    <a asp-page="/IsPanosu" class="bs-btn-white">
+                        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
+                        Yeni İş Bul
+                    </a>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    @if (!string.IsNullOrWhiteSpace(durumMesaji))
+    {
+        <div class="bs-toast-alert alert alert-dismissible fade show" role="alert">
+            <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" class="flex-shrink-0"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path><polyline points="22 4 12 14.01 9 11.01"></polyline></svg>
+            <span>@durumMesaji</span>
+            <button type="button" class="btn-close ms-auto" data-bs-dismiss="alert" aria-label="Kapat"></button>
+        </div>
+    }
+
+    @if (!hasTeklifler)
+    {
+        <!-- ==================== BOŞ DURUM ==================== -->
+        <div class="bs-empty-card mt-4">
+            <div class="bs-empty-icon">
+                <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="22" y1="2" x2="11" y2="13"></line><polygon points="22 2 15 22 11 13 2 9 22 2"></polygon></svg>
+            </div>
+            <h3 class="fw-bold text-dark mb-2">Henüz hiçbir işe başvurmadınız.</h3>
+            <p class="text-muted mb-4">Yeteneklerinize uygun projelere göz atarak ilk teklifinizi hemen gönderin.</p>
+            <a asp-page="/IsPanosu" class="bs-btn-primary">
+                İş Panosuna Git
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><line x1="5" y1="12" x2="19" y2="12"></line><polyline points="12 5 19 12 12 19"></polyline></svg>
+            </a>
+        </div>
+    }
+    else
+    {
+        <!-- ==================== 2. KPI ÖZET KARTLARI ==================== -->
+        <section class="row g-3 mb-4">
+            <div class="col-6 col-xl-3">
+                <div class="bs-kpi-card">
+                    <div class="bs-kpi-icon bs-bg-indigo">
+                        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><line x1="22" y1="2" x2="11" y2="13"></line><polygon points="22 2 15 22 11 13 2 9 22 2"></polygon></svg>
+                    </div>
+                    <div class="bs-kpi-body">
+                        <div class="bs-kpi-label">Toplam Başvuru</div>
+                        <div class="bs-kpi-value">@toplamBasvuru</div>
+                        <div class="bs-kpi-sub">@reddedilenSayisi reddedildi</div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="col-6 col-xl-3">
+                <div class="bs-kpi-card">
+                    <div class="bs-kpi-icon bs-bg-amber">
+                        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline></svg>
+                    </div>
+                    <div class="bs-kpi-body">
+                        <div class="bs-kpi-label">Bekleyen</div>
+                        <div class="bs-kpi-value">@bekleyenSayisi</div>
+                        <div class="bs-kpi-sub">Düzenlenebilir teklifler</div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="col-6 col-xl-3">
+                <div class="bs-kpi-card">
+                    <div class="bs-kpi-icon bs-bg-emerald">
+                        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path><polyline points="22 4 12 14.01 9 11.01"></polyline></svg>
+                    </div>
+                    <div class="bs-kpi-body">
+                        <div class="bs-kpi-label">Aktif İşler</div>
+                        <div class="bs-kpi-value">@(kabulSayisi + teslimSayisi)</div>
+                        <div class="bs-kpi-sub" title="@kabulToplamTutar.ToString("C", trCulture)">
+                            @(teslimSayisi > 0 ? $"{teslimSayisi} teslim onay bekliyor" : $"Onaylı hacim: {kabulToplamTutar.ToString("C0", trCulture)}")
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="col-6 col-xl-3">
+                <div class="bs-kpi-card">
+                    <div class="bs-kpi-icon bs-bg-sky">
+                        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon></svg>
+                    </div>
+                    <div class="bs-kpi-body">
+                        <div class="bs-kpi-label">Tamamlanan</div>
+                        <div class="bs-kpi-value">@tamamlananSayisi</div>
+                        <div class="bs-kpi-sub">@(puanSayisi > 0 ? $"Ort. puanım: {ortPuan.ToString("0.0", trCulture)} / 5" : "Henüz puan yok")</div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- ==================== 3. DURUM FİLTRESİ & ARAMA ==================== -->
+        <section class="bs-toolbar" aria-label="Teklif filtreleme ve arama">
+            <div class="bs-filter-row" role="group" aria-label="Duruma göre filtrele">
+                <button type="button" class="bs-filter-pill active" data-status="">
+                    Tümü <span class="bs-pill-count">@toplamBasvuru</span>
+                </button>
+                <button type="button" class="bs-filter-pill" data-status="Bekliyor">
+                    Bekliyor <span class="bs-pill-count">@bekleyenSayisi</span>
+                </button>
+                <button type="button" class="bs-filter-pill" data-status="Kabul Edildi">
+                    Kabul Edildi <span class="bs-pill-count">@kabulSayisi</span>
+                </button>
+                <button type="button" class="bs-filter-pill" data-status="Teslim Edildi">
+                    Teslim Edildi <span class="bs-pill-count">@teslimSayisi</span>
+                </button>
+                <button type="button" class="bs-filter-pill" data-status="Tamamlandı">
+                    Tamamlandı <span class="bs-pill-count">@tamamlananSayisi</span>
+                </button>
+                <button type="button" class="bs-filter-pill" data-status="Reddedildi">
+                    Reddedildi <span class="bs-pill-count">@reddedilenSayisi</span>
+                </button>
+            </div>
+
+            <div class="row g-2 align-items-center">
+                <div class="col-md-8">
+                    <div class="bs-search-wrap">
+                        <span class="bs-search-icon">
+                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
+                        </span>
+                        <input type="text" id="bsSearchInput" class="bs-search-input"
+                               placeholder="İlan başlığı, işveren adı veya teklif mesajı ara..."
+                               autocomplete="off" />
+                        <button type="button" id="bsClearSearch" class="bs-search-clear d-none" aria-label="Aramayı temizle">&times;</button>
+                    </div>
+                </div>
+                <div class="col-md-4">
+                    <select id="bsSortSelect" class="bs-select" aria-label="Teklif sıralama">
+                        <option value="default">Sıralama: Varsayılan</option>
+                        <option value="price-desc">Teklif Tutarı: En Yüksek</option>
+                        <option value="price-asc">Teklif Tutarı: En Düşük</option>
+                        <option value="status">Duruma Göre Grupla</option>
+                    </select>
+                </div>
+            </div>
+        </section>
+
+        <div class="bs-result-meta">
+            <span class="small text-secondary fw-semibold">
+                <strong id="bsVisibleCount" class="text-dark">@toplamBasvuru</strong> başvuru listeleniyor
+            </span>
+            <button type="button" id="bsResetAll" class="bs-reset-link d-none">Filtreleri Temizle</button>
+        </div>
+
+        <!-- ==================== 4. BAŞVURU KARTLARI ==================== -->
+        <div id="bsCardsList" class="d-flex flex-column gap-4">
+            @{
+                var sira = 0;
+            }
+            @foreach (var teklif in Model.Teklifler!)
+            {
+                var cardStatusClass = "bs-status-pending";
+                var badgeStatusClass = "bs-badge-pending";
+                var statusRank = 3;
+
+                if (teklif.Durum == "Kabul Edildi")
+                {
+                    cardStatusClass = "bs-status-accepted";
+                    badgeStatusClass = "bs-badge-accepted";
+                    statusRank = 1;
+                }
+                else if (teklif.Durum == "Teslim Edildi")
+                {
+                    cardStatusClass = "bs-status-delivered";
+                    badgeStatusClass = "bs-badge-delivered";
+                    statusRank = 2;
+                }
+                else if (teklif.Durum == "Tamamlandı")
+                {
+                    cardStatusClass = "bs-status-completed";
+                    badgeStatusClass = "bs-badge-completed";
+                    statusRank = 4;
+                }
+                else if (teklif.Durum == "Reddedildi")
+                {
+                    cardStatusClass = "bs-status-rejected";
+                    badgeStatusClass = "bs-badge-rejected";
+                    statusRank = 5;
+                }
+
+                var ad = teklif.Ilan?.Isveren?.Ad?.Trim() ?? "";
+                var soyad = teklif.Ilan?.Isveren?.Soyad?.Trim() ?? "";
+                var tamAd = $"{ad} {soyad}".Trim();
+                var basHarfler =
+                    (!string.IsNullOrEmpty(ad) ? ad.Substring(0, 1) : "") +
+                    (!string.IsNullOrEmpty(soyad) ? soyad.Substring(0, 1) : "");
+                if (string.IsNullOrEmpty(basHarfler))
+                {
+                    basHarfler = "İV";
+                }
+                basHarfler = basHarfler.ToUpper(trCulture);
+
+                var isverenId = teklif.Ilan?.IsverenId ?? 0;
+                var avatarBg = avatarRenkleri[Math.Abs(isverenId) % avatarRenkleri.Length];
+                var puanVar = teklif.Ilan != null && Model.IsverenPuanlari != null && Model.IsverenPuanlari.ContainsKey(teklif.Ilan.IsverenId);
+
+                decimal fiyatSayi = 0m;
+                decimal.TryParse(Convert.ToString(teklif.Fiyat, invCulture), System.Globalization.NumberStyles.Any, invCulture, out fiyatSayi);
+                var fiyatFormatli = fiyatSayi % 1 == 0
+                    ? fiyatSayi.ToString("N0", trCulture)
+                    : fiyatSayi.ToString("N2", trCulture);
+
+                double sureGun = 0;
+                if (teklif.Ilan != null)
+                {
+                    double.TryParse(Convert.ToString(teklif.Ilan.Sure, invCulture), System.Globalization.NumberStyles.Any, invCulture, out sureGun);
+                }
+
+                bool erkenTeslim = false;
+                string erkenYazi = "";
+                if (teklif.KabulTarihi.HasValue && teklif.TeslimTarihi.HasValue && sureGun > 0)
+                {
+                    var hedef = teklif.KabulTarihi.Value.AddDays(sureGun);
+                    var fark = hedef - teklif.TeslimTarihi.Value;
+                    if (fark.TotalMinutes >= 1)
+                    {
+                        erkenTeslim = true;
+                        if (fark.Days > 0)
+                        {
+                            erkenYazi = $"{fark.Days} gün {fark.Hours} saat erken teslim";
+                        }
+                        else if (fark.Hours > 0)
+                        {
+                            erkenYazi = $"{fark.Hours} saat {fark.Minutes} dk erken teslim";
+                        }
+                        else
+                        {
+                            erkenYazi = "Süresinden önce teslim";
+                        }
+                    }
+                }
+
+                var aramaMetni = $"{teklif.Ilan?.Baslik} {tamAd} {teklif.Mesaj} {teklif.Durum} {teklif.TeslimNotu}".ToLower(trCulture);
+
+                <div class="bs-item"
+                     data-order="@sira"
+                     data-status="@teklif.Durum"
+                     data-status-rank="@statusRank"
+                     data-price="@fiyatSayi.ToString("0.00", invCulture)"
+                     data-search="@aramaMetni">
+
+                    <article class="bs-card @cardStatusClass">
+                        <!-- Üst Şerit: İşveren + Durum Rozeti -->
+                        <div class="bs-card-top">
+                            <div class="bs-employer-info">
+                                <span class="bs-avatar" style="background: @avatarBg;" aria-hidden="true">@basHarfler</span>
+                                <div class="min-width-0">
+                                    <div class="bs-employer-label">İşveren</div>
+                                    <div class="d-flex align-items-center flex-wrap gap-2">
+                                        <a asp-page="/Isverenler/Details" asp-route-id="@teklif.Ilan?.IsverenId" class="bs-employer-link">
+                                            @teklif.Ilan?.Isveren?.Ad @teklif.Ilan?.Isveren?.Soyad
+                                        </a>
+                                        @if (puanVar)
+                                        {
+                                            <span class="bs-rating-badge" title="İşveren ortalama puanı">
+                                                <svg width="11" height="11" viewBox="0 0 24 24" fill="#f59e0b" stroke="#d97706" stroke-width="1.5"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon></svg>
+                                                @Model.IsverenPuanlari[teklif.Ilan!.IsverenId].ToString("0.0", trCulture)
+                                            </span>
+                                        }
+                                        else
+                                        {
+                                            <span class="bs-new-badge">Yeni</span>
+                                        }
+                                    </div>
+                                </div>
+                            </div>
+
+                            <span class="bs-status-badge @badgeStatusClass">
+                                @if (teklif.Durum == "Kabul Edildi")
+                                {
+                                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path><polyline points="22 4 12 14.01 9 11.01"></polyline></svg>
+                                }
+                                else if (teklif.Durum == "Teslim Edildi")
+                                {
+                                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="17 8 12 3 7 8"></polyline><line x1="12" y1="3" x2="12" y2="15"></line></svg>
+                                }
+                                else if (teklif.Durum == "Tamamlandı")
+                                {
+                                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="6"></circle><path d="M15.477 12.89L17 22l-5-3-5 3 1.523-9.11"></path></svg>
+                                }
+                                else if (teklif.Durum == "Reddedildi")
+                                {
+                                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><line x1="15" y1="9" x2="9" y2="15"></line><line x1="9" y1="9" x2="15" y2="15"></line></svg>
+                                }
+                                else
+                                {
+                                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline></svg>
+                                }
+                                @teklif.Durum
+                            </span>
+                        </div>
+
+                        <!-- Ana Satır: İlan Bilgileri + Teklif Kutusu -->
+                        <div class="row g-3 align-items-stretch">
+                            <div class="col-lg-8 d-flex flex-column justify-content-center">
+                                <div class="small text-muted fw-semibold mb-1">İlan Başlığı</div>
+                                <h2 class="bs-job-title">
+                                    <a asp-page="/Ilanlar/Details" asp-route-id="@teklif.IlanId">
+                                        @teklif.Ilan?.Baslik
+                                    </a>
+                                </h2>
+
+                                <div class="bs-msg-quote" title="@teklif.Mesaj">
+                                    "@teklif.Mesaj"
+                                </div>
+
+                                @if (teklif.Durum != "Reddedildi")
+                                {
+                                    var step1Class = "done";
+                                    var step2Class = teklif.Durum == "Kabul Edildi" ? "current"
+                                        : (teklif.Durum == "Teslim Edildi" || teklif.Durum == "Tamamlandı") ? "done"
+                                        : "";
+                                    var step3Class = teklif.Durum == "Teslim Edildi" ? "current"
+                                        : teklif.Durum == "Tamamlandı" ? "done"
+                                        : "";
+                                    var step4Class = teklif.Durum == "Tamamlandı" ? "done" : "";
+
+                                    <div class="bs-stepper mt-auto">
+                                        <span class="bs-step @step1Class">1. Teklif Gönderildi</span>
+                                        <span class="bs-step-arrow">&rarr;</span>
+                                        <span class="bs-step @step2Class">2. Kabul Edildi</span>
+                                        <span class="bs-step-arrow">&rarr;</span>
+                                        <span class="bs-step @step3Class">3. Teslim Edildi</span>
+                                        <span class="bs-step-arrow">&rarr;</span>
+                                        <span class="bs-step @step4Class">4. Tamamlandı</span>
+                                    </div>
+                                }
+                                else
+                                {
+                                    <div class="small fw-semibold mt-auto" style="color:#be123c;">
+                                        Bu başvuru süreci sonlandı; iş panosundan diğer fırsatlara göz atabilirsiniz.
+                                    </div>
+                                }
+                            </div>
+
+                            <div class="col-lg-4">
+                                <div class="bs-price-panel">
+                                    <div class="bs-price-label">Senin Teklifin</div>
+                                    <div class="bs-price-val">@fiyatFormatli ₺</div>
+
+                                    @if (teklif.Durum == "Bekliyor")
+                                    {
+                                        <button type="button" class="bs-btn-edit" data-bs-toggle="collapse" data-bs-target="#edit-@teklif.Id" aria-expanded="false" aria-controls="edit-@teklif.Id">
+                                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path></svg>
+                                            Teklifi Düzenle
+                                        </button>
+                                    }
+                                    else
+                                    {
+                                        <a asp-page="/Ilanlar/Details" asp-route-id="@teklif.IlanId" class="bs-btn-detail">
+                                            İlan Detayını Gör &rarr;
+                                        </a>
+                                    }
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- ZAMAN SAYACI + İŞİ TESLİM ET (KABUL EDİLENLER İÇİN) -->
+                        @if (teklif.Durum == "Kabul Edildi")
+                        {
+                            var hasSchedule = teklif.KabulTarihi.HasValue && teklif.Ilan != null && sureGun > 0;
+                            var suresiDoldu = false;
+                            DateTime kabulTarihi = teklif.KabulTarihi ?? DateTime.Now;
+                            DateTime teslimHedef = kabulTarihi.AddDays(sureGun);
+                            TimeSpan kalanSure = TimeSpan.Zero;
+                            double ilerlemeYuzde = 0.0;
+
+                            if (hasSchedule)
+                            {
+                                kalanSure = teslimHedef - DateTime.Now;
+                                suresiDoldu = kalanSure.TotalSeconds <= 0;
+                                var toplamSaniye = Math.Max((teslimHedef - kabulTarihi).TotalSeconds, 1.0);
+                                var gecenSaniye = (DateTime.Now - kabulTarihi).TotalSeconds;
+                                ilerlemeYuzde = Math.Clamp((gecenSaniye / toplamSaniye) * 100.0, 0.0, 100.0);
+                            }
+
+                            <div class="bs-countdown @(suresiDoldu ? "overdue" : "")">
+                                @if (hasSchedule)
+                                {
+                                    <div class="bs-countdown-head">
+                                        <div>
+                                            <div class="bs-countdown-title">
+                                                @if (suresiDoldu)
+                                                {
+                                                    <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"></path><line x1="12" y1="9" x2="12" y2="13"></line><line x1="12" y1="17" x2="12.01" y2="17"></line></svg>
+                                                    <span>Teslim Süresi Doldu!</span>
+                                                }
+                                                else
+                                                {
+                                                    <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon></svg>
+                                                    <span>İş Başladı! Teslimat Bekleniyor</span>
+                                                }
+                                            </div>
+                                            <div class="bs-countdown-meta">
+                                                Tahmini Süre: <strong>@teklif.Ilan!.Sure Gün</strong>
+                                                &middot; Başlangıç: @kabulTarihi.ToString("dd.MM.yyyy")
+                                                &middot; Hedef Teslim: @teslimHedef.ToString("dd.MM.yyyy HH:mm")
+                                            </div>
+                                        </div>
+
+                                        <span class="bs-countdown-badge">
+                                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline></svg>
+                                            @if (!suresiDoldu)
+                                            {
+                                                if (kalanSure.Days > 0)
+                                                {
+                                                    <span>Kalan: @kalanSure.Days Gün, @kalanSure.Hours Saat</span>
+                                                }
+                                                else
+                                                {
+                                                    <span>Kalan: @kalanSure.Hours Saat, @kalanSure.Minutes Dk</span>
+                                                }
+                                            }
+                                            else
+                                            {
+                                                <span>Teslim Süresi Doldu!</span>
+                                            }
+                                        </span>
+                                    </div>
+                                    <div class="bs-progress-track" title="Geçen süre: %@ilerlemeYuzde.ToString("0", trCulture)">
+                                        <div class="bs-progress-fill" style="width: @ilerlemeYuzde.ToString("0.0", invCulture)%;"></div>
+                                    </div>
+                                }
+                                else
+                                {
+                                    <div class="bs-countdown-title">
+                                        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon></svg>
+                                        <span>İş Aktif — Teslimat Bekleniyor</span>
+                                    </div>
+                                }
+
+                                <button type="button" class="bs-deliver-toggle" data-bs-toggle="collapse" data-bs-target="#deliver-@teklif.Id" aria-expanded="false" aria-controls="deliver-@teklif.Id">
+                                    <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="17 8 12 3 7 8"></polyline><line x1="12" y1="3" x2="12" y2="15"></line></svg>
+                                    @(suresiDoldu ? "İşi Teslim Et" : "İşi Teslim Et (Erken veya Süresinde)")
+                                </button>
+
+                                <div class="collapse" id="deliver-@teklif.Id">
+                                    <form method="post" asp-page-handler="TeslimEt" class="bs-deliver-box">
+                                        <input type="hidden" name="teklifId" value="@teklif.Id" />
+                                        <div class="mb-2">
+                                            <label class="bs-form-label" for="teslim-notu-@teklif.Id">
+                                                Teslim Notu / Bağlantı <span class="text-muted fw-normal">(İsteğe bağlı)</span>
+                                            </label>
+                                            <input id="teslim-notu-@teklif.Id" type="text" name="teslimNotu" class="bs-form-control"
+                                                   placeholder="Örn: Proje tamamlandı, GitHub / Drive bağlantısı..." />
+                                        </div>
+                                        <div class="d-flex flex-wrap gap-2">
+                                            <button type="submit" class="bs-btn-save flex-grow-1">
+                                                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg>
+                                                Teslimi Onayla ve İşverene Bildir
+                                            </button>
+                                            <button type="button" class="bs-btn-cancel" data-bs-toggle="collapse" data-bs-target="#deliver-@teklif.Id">
+                                                Vazgeç
+                                            </button>
+                                        </div>
+                                    </form>
+                                </div>
+                            </div>
+                        }
+
+                        <!-- TESLİM EDİLDİ BİLGİ PANELİ -->
+                        @if (teklif.Durum == "Teslim Edildi")
+                        {
+                            <div class="bs-delivered-panel">
+                                <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-1">
+                                    <div class="bs-delivered-title mb-0">
+                                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="17 8 12 3 7 8"></polyline><line x1="12" y1="3" x2="12" y2="15"></line></svg>
+                                        <span>Teslim Edildi — İşveren Onayı Bekleniyor</span>
+                                    </div>
+                                    <div class="d-flex flex-wrap align-items-center gap-2">
+                                        @if (erkenTeslim)
+                                        {
+                                            <span class="bs-early-badge">⚡ @erkenYazi</span>
+                                        }
+                                        <span class="bs-status-badge bs-badge-delivered py-1 px-2" style="font-size:0.74rem;">Teslim Edildi</span>
+                                    </div>
+                                </div>
+
+                                <div class="small text-muted">
+                                    @if (teklif.TeslimTarihi.HasValue)
+                                    {
+                                        <span>Teslim Tarihi: <strong>@teklif.TeslimTarihi.Value.ToString("dd.MM.yyyy HH:mm")</strong></span>
+                                        if (teklif.KabulTarihi.HasValue && sureGun > 0)
+                                        {
+                                            <span> &middot; Hedef: @teklif.KabulTarihi.Value.AddDays(sureGun).ToString("dd.MM.yyyy HH:mm")</span>
+                                        }
+                                        <span> &middot; </span>
+                                    }
+                                    İşveren teslimatı onaylayıp işi tamamladığında karşılıklı puan ve yorum alanı açılacaktır.
+                                </div>
+
+                                @if (!string.IsNullOrWhiteSpace(teklif.TeslimNotu))
+                                {
+                                    <div class="bs-delivered-note">
+                                        <strong class="fst-normal text-dark me-1">Teslim Notun:</strong> "@teklif.TeslimNotu"
+                                    </div>
+                                }
+                            </div>
+                        }
+
+                        <!-- İŞ TAMAMLANDIĞINDA ÇIKACAK DEĞERLENDİRME BÖLÜMÜ -->
+                        @if (teklif.Durum == "Tamamlandı")
+                        {
+                            @if (teklif.TeslimTarihi.HasValue)
+                            {
+                                <div class="bs-delivery-mini">
+                                    <span><strong>Teslim Tarihi:</strong> @teklif.TeslimTarihi.Value.ToString("dd.MM.yyyy HH:mm")</span>
+                                    @if (erkenTeslim)
+                                    {
+                                        <span class="bs-early-badge">⚡ @erkenYazi</span>
+                                    }
+                                    @if (!string.IsNullOrWhiteSpace(teklif.TeslimNotu))
+                                    {
+                                        <span class="text-truncate" title="@teklif.TeslimNotu">&middot; Not: "@teklif.TeslimNotu"</span>
+                                    }
+                                </div>
+                            }
+
+                            <div class="row mt-3 g-3">
+                                <!-- 1. İŞVERENİ DEĞERLENDİR (FREELANCER'IN YORUMU) -->
+                                <div class="col-md-6">
+                                    <div class="bs-eval-card bs-eval-employer">
+                                        <div class="bs-eval-title">
+                                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon></svg>
+                                            <span>İşvereni Değerlendir</span>
+                                        </div>
+
+                                        @if (!teklif.IsverenIcinPuan.HasValue)
+                                        {
+                                            <button type="button" class="bs-btn-rate" data-bs-toggle="collapse" data-bs-target="#rate-employer-@teklif.Id" aria-expanded="false" aria-controls="rate-employer-@teklif.Id">
+                                                <svg width="15" height="15" viewBox="0 0 24 24" fill="#f59e0b" stroke="#d97706" stroke-width="1.5"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon></svg>
+                                                İşverene Puan Ver ve Yorum Yap
+                                            </button>
+
+                                            <div class="collapse" id="rate-employer-@teklif.Id">
+                                                <div class="bs-eval-form-box">
+                                                    <form method="post" asp-page-handler="IsvereniDegerlendir" class="d-flex flex-column gap-2">
+                                                        <input type="hidden" name="teklifId" value="@teklif.Id" />
+
+                                                        <div>
+                                                            <label class="bs-form-label" for="puan-select-@teklif.Id">Puanın (1-5)</label>
+                                                            <div class="bs-star-picker" data-target="puan-select-@teklif.Id">
+                                                                @for (int s = 1; s <= 5; s++)
+                                                                {
+                                                                    <button type="button" class="bs-star-btn" data-val="@s" aria-label="@s yıldız">
+                                                                        <svg width="22" height="22" viewBox="0 0 24 24" fill="#f59e0b" stroke="#d97706" stroke-width="1.5"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon></svg>
+                                                                    </button>
+                                                                }
+                                                                <span class="bs-star-label">Mükemmel (5/5)</span>
+                                                            </div>
+                                                            <select id="puan-select-@teklif.Id" name="puan" class="bs-form-control bs-rating-select" required>
+                                                                <option value="5">5 - Mükemmel</option>
+                                                                <option value="4">4 - Çok İyi</option>
+                                                                <option value="3">3 - İyi</option>
+                                                                <option value="2">2 - Geliştirilebilir</option>
+                                                                <option value="1">1 - Zayıf</option>
+                                                            </select>
+                                                        </div>
+
+                                                        <div>
+                                                            <label class="bs-form-label" for="yorum-input-@teklif.Id">Yorumun</label>
+                                                            <input id="yorum-input-@teklif.Id" type="text" class="bs-form-control" name="degerlendirme" placeholder="Harika işveren, iletişim çok iyiydi..." required />
+                                                        </div>
+
+                                                        <button type="submit" class="bs-btn-submit-info mt-1">
+                                                            Değerlendirmeyi Gönder
+                                                        </button>
+                                                    </form>
+                                                </div>
+                                            </div>
+                                        }
+                                        else
+                                        {
+                                            var safeIsverenPuan = Math.Clamp(teklif.IsverenIcinPuan.Value, 0, 5);
+                                            <div class="d-flex align-items-center gap-2">
+                                                <div class="bs-stars" aria-label="5 üzerinden @safeIsverenPuan puan">
+                                                    @for (int i = 0; i < safeIsverenPuan; i++)
+                                                    {
+                                                        <svg width="17" height="17" viewBox="0 0 24 24" fill="#f59e0b" stroke="#d97706" stroke-width="1.4"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon></svg>
+                                                    }
+                                                    @for (int i = safeIsverenPuan; i < 5; i++)
+                                                    {
+                                                        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="#94a3b8" stroke-width="1.7"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon></svg>
+                                                    }
+                                                </div>
+                                                <span class="bs-score-pill">@teklif.IsverenIcinPuan.Value / 5</span>
+                                            </div>
+                                            @if (!string.IsNullOrWhiteSpace(teklif.IsverenIcinDegerlendirme))
+                                            {
+                                                <p class="bs-eval-quote">"@teklif.IsverenIcinDegerlendirme"</p>
+                                            }
+                                        }
+                                    </div>
+                                </div>
+
+                                <!-- 2. İŞVERENİN SANA YORUMU -->
+                                <div class="col-md-6">
+                                    <div class="bs-eval-card bs-eval-received">
+                                        <div class="bs-eval-title">
+                                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path></svg>
+                                            <span>İşverenin Sana Yorumu</span>
+                                        </div>
+
+                                        @if (teklif.Puan.HasValue)
+                                        {
+                                            var safePuan = Math.Clamp(teklif.Puan.Value, 0, 5);
+                                            <div class="d-flex align-items-center gap-2">
+                                                <div class="bs-stars" aria-label="5 üzerinden @safePuan puan">
+                                                    @for (int i = 0; i < safePuan; i++)
+                                                    {
+                                                        <svg width="17" height="17" viewBox="0 0 24 24" fill="#f59e0b" stroke="#d97706" stroke-width="1.4"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon></svg>
+                                                    }
+                                                    @for (int i = safePuan; i < 5; i++)
+                                                    {
+                                                        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="#94a3b8" stroke-width="1.7"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon></svg>
+                                                    }
+                                                </div>
+                                                <span class="bs-score-pill">@teklif.Puan.Value / 5</span>
+                                            </div>
+                                            @if (!string.IsNullOrWhiteSpace(teklif.Degerlendirme))
+                                            {
+                                                <p class="bs-eval-quote">"@teklif.Degerlendirme"</p>
+                                            }
+                                        }
+                                        else
+                                        {
+                                            <p class="text-muted small mb-0 mt-2">
+                                                İşveren henüz bu iş için seni değerlendirmedi.
+                                            </p>
+                                        }
+                                    </div>
+                                </div>
+                            </div>
+                        }
+
+                        <!-- Düzenleme Formu (Bekleyenler için) -->
+                        @if (teklif.Durum == "Bekliyor")
+                        {
+                            <div class="collapse" id="edit-@teklif.Id">
+                                <div class="bs-edit-panel">
+                                    <form method="post" asp-page-handler="Duzenle" class="row g-2 align-items-end">
+                                        <input type="hidden" name="teklifId" value="@teklif.Id" />
+                                        <div class="col-md-3">
+                                            <label class="bs-form-label" for="fiyat-@teklif.Id">Yeni Bütçe (₺)</label>
+                                            <input id="fiyat-@teklif.Id" type="number" step="any" min="1" class="bs-form-control" name="yeniFiyat" value="@fiyatSayi.ToString("0.##", invCulture)" required />
+                                        </div>
+                                        <div class="col-md-6">
+                                            <label class="bs-form-label" for="mesaj-@teklif.Id">Yeni Mesaj</label>
+                                            <input id="mesaj-@teklif.Id" type="text" class="bs-form-control" name="yeniMesaj" value="@teklif.Mesaj" required />
+                                        </div>
+                                        <div class="col-md-3 d-flex gap-2">
+                                            <button type="submit" class="bs-btn-save flex-grow-1">Kaydet</button>
+                                            <button type="button" class="bs-btn-cancel" data-bs-toggle="collapse" data-bs-target="#edit-@teklif.Id">Vazgeç</button>
+                                        </div>
+                                    </form>
+                                </div>
+                            </div>
+                        }
+                    </article>
+                </div>
+
+                sira++;
+            }
+        </div>
+
+        <!-- Filtre Sonucu Boş Mesajı -->
+        <div id="bsNoMatch" class="bs-empty-card mt-3 d-none">
+            <div class="bs-empty-icon">
+                <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line><line x1="8" y1="11" x2="14" y2="11"></line></svg>
+            </div>
+            <h4 class="fw-bold text-dark mb-2">Filtreye uyan başvuru bulunamadı</h4>
+            <p class="text-muted mb-4">Arama kelimenizi değiştirin veya farklı bir durum sekmesi seçin.</p>
+            <button type="button" id="bsNoMatchReset" class="bs-btn-primary">
+                Tüm Teklifleri Göster
+            </button>
+        </div>
+    }
+</div>
+
+@if (hasTeklifler)
+{
+    <script>
+        document.addEventListener("DOMContentLoaded", function () {
+            // 1. Filtreleme, Arama ve Sıralama
+            const list = document.getElementById("bsCardsList");
+            const searchInput = document.getElementById("bsSearchInput");
+            const clearSearchBtn = document.getElementById("bsClearSearch");
+            const sortSelect = document.getElementById("bsSortSelect");
+            const filterPills = document.querySelectorAll(".bs-filter-pill");
+            const visibleCountEl = document.getElementById("bsVisibleCount");
+            const resetAllBtn = document.getElementById("bsResetAll");
+            const noMatchEl = document.getElementById("bsNoMatch");
+            const noMatchResetBtn = document.getElementById("bsNoMatchReset");
+
+            if (list) {
+                const items = Array.from(list.querySelectorAll(".bs-item"));
+                let activeStatus = "";
+
+                function applyFilters() {
+                    const query = (searchInput?.value || "").trim().toLocaleLowerCase("tr");
+                    const sortMode = sortSelect?.value || "default";
+
+                    if (clearSearchBtn) {
+                        clearSearchBtn.classList.toggle("d-none", query.length === 0);
+                    }
+
+                    const sorted = items.slice().sort(function (a, b) {
+                        switch (sortMode) {
+                            case "price-desc":
+                                return parseFloat(b.dataset.price || "0") - parseFloat(a.dataset.price || "0");
+                            case "price-asc":
+                                return parseFloat(a.dataset.price || "0") - parseFloat(b.dataset.price || "0");
+                            case "status":
+                                return Number(a.dataset.statusRank || "9") - Number(b.dataset.statusRank || "9") ||
+                                       Number(a.dataset.order || "0") - Number(b.dataset.order || "0");
+                            default:
+                                return Number(a.dataset.order || "0") - Number(b.dataset.order || "0");
+                        }
+                    });
+
+                    let visible = 0;
+                    sorted.forEach(function (el) {
+                        const matchStatus = !activeStatus || el.dataset.status === activeStatus;
+                        const matchQuery = !query || (el.dataset.search || "").includes(query);
+                        const isVisible = matchStatus && matchQuery;
+                        el.classList.toggle("d-none", !isVisible);
+                        if (isVisible) visible++;
+                        list.appendChild(el);
+                    });
+
+                    if (visibleCountEl) visibleCountEl.textContent = visible;
+
+                    const hasFilter = activeStatus !== "" || query.length > 0 || sortMode !== "default";
+                    if (resetAllBtn) resetAllBtn.classList.toggle("d-none", !hasFilter);
+                    if (noMatchEl) noMatchEl.classList.toggle("d-none", visible > 0);
+                }
+
+                function resetAll() {
+                    if (searchInput) searchInput.value = "";
+                    if (sortSelect) sortSelect.value = "default";
+                    activeStatus = "";
+                    filterPills.forEach(function (p) {
+                        p.classList.toggle("active", p.dataset.status === "");
+                    });
+                    applyFilters();
+                }
+
+                filterPills.forEach(function (pill) {
+                    pill.addEventListener("click", function () {
+                        activeStatus = pill.dataset.status || "";
+                        filterPills.forEach(function (p) { p.classList.remove("active"); });
+                        pill.classList.add("active");
+                        applyFilters();
+                    });
+                });
+
+                searchInput?.addEventListener("input", applyFilters);
+                clearSearchBtn?.addEventListener("click", function () {
+                    if (searchInput) {
+                        searchInput.value = "";
+                        searchInput.focus();
+                    }
+                    applyFilters();
+                });
+                sortSelect?.addEventListener("change", applyFilters);
+                resetAllBtn?.addEventListener("click", resetAll);
+                noMatchResetBtn?.addEventListener("click", resetAll);
+            }
+
+            // 2. Etkileşimli Yıldız Seçici (Select ile tam senkron)
+            const ratingLabels = {
+                "5": "Mükemmel (5/5)",
+                "4": "Çok İyi (4/5)",
+                "3": "İyi (3/5)",
+                "2": "Geliştirilebilir (2/5)",
+                "1": "Zayıf (1/5)"
+            };
+
+            document.querySelectorAll(".bs-star-picker").forEach(function (picker) {
+                const selectId = picker.dataset.target;
+                const selectEl = document.getElementById(selectId);
+                const labelEl = picker.querySelector(".bs-star-label");
+                const buttons = picker.querySelectorAll(".bs-star-btn");
+                if (!selectEl) return;
+
+                function paintStars(val) {
+                    const score = Number(val) || 5;
+                    buttons.forEach(function (btn) {
+                        const btnVal = Number(btn.dataset.val);
+                        const poly = btn.querySelector("svg");
+                        if (!poly) return;
+                        if (btnVal <= score) {
+                            poly.setAttribute("fill", "#f59e0b");
+                            poly.setAttribute("stroke", "#d97706");
+                        } else {
+                            poly.setAttribute("fill", "none");
+                            poly.setAttribute("stroke", "#cbd5e1");
+                        }
+                    });
+                    if (labelEl) labelEl.textContent = ratingLabels[String(score)] || (score + "/5");
+                }
+
+                buttons.forEach(function (btn) {
+                    btn.addEventListener("click", function () {
+                        selectEl.value = btn.dataset.val;
+                        paintStars(btn.dataset.val);
+                    });
+                });
+
+                selectEl.addEventListener("change", function () {
+                    paintStars(selectEl.value);
+                });
+
+                paintStars(selectEl.value);
+            });
+        });
+    </script>
+}
